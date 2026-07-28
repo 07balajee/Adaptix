@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ERP Agent Pipeline</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%234f46e5'/%3E%3Cstop offset='1' stop-color='%230ea5e9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='6' fill='url(%23g)'/%3E%3Ccircle cx='12' cy='7' r='2' fill='white'/%3E%3Ccircle cx='6' cy='18' r='2' fill='white'/%3E%3Ccircle cx='18' cy='18' r='2' fill='white'/%3E%3Cpath d='M12 9v3M12 12l-5 4M12 12l5 4' stroke='white' stroke-width='1.4'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+<div class="ambient"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M12 7.2v4.3M12 11.5 6.3 17M12 11.5 17.7 17"/></svg>
+      </div>
+      <div>
+        <h1>ERP Customization Pipeline</h1>
+        <p>Six-agent AI Forward Deployed Engineer — turns a plain-English request into a validated, sandboxed change.</p>
+      </div>
+    </div>
+    <div class="status-chips" id="statusChips">
+      <span class="chip"><span class="dot" id="dotKey"></span> Groq key</span>
+      <span class="chip" id="chipModel"><span class="dot ok"></span> model: …</span>
+      <span class="chip"><span class="dot" id="dotDb"></span> Database</span>
+    </div>
+  </header>
+
+  <div class="result-banner" id="resultBanner">
+    <div class="result-icon-ring" id="resultIcon"></div>
+    <div class="result-body">
+      <div id="resultText" style="font-weight:700;"></div>
+      <div id="resultPreview" style="margin-top:5px;font-size:13px;"></div>
+      <div class="reply-box" id="replyBox" style="display:none;">
+        <label class="field-label" for="replyText">Add guidance and retry</label>
+        <textarea id="replyText" rows="2" placeholder="e.g. clarify scope, resolve the conflict, or add the missing details…"></textarea>
+        <div class="reply-row">
+          <button class="secondary-btn" id="replyBtn">Retry with this guidance</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="panel">
+    <h2>Request</h2>
+    <div class="form-row">
+      <div class="fixed">
+        <label class="field-label" for="tenantSelect">Tenant</label>
+        <select id="tenantSelect"></select>
+      </div>
+      <div class="grow">
+        <label class="field-label" for="requestText">What should change?</label>
+        <textarea id="requestText" rows="2" placeholder="e.g. Add a volunteering module that tracks hours students log with local NGOs"></textarea>
+      </div>
+    </div>
+    <div class="examples" id="examples"></div>
+    <div class="run-row">
+      <span class="hint">Streams live as each agent finishes — click any node below once it lights up.</span>
+      <button class="run-btn" id="runBtn">
+        <svg class="play-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <span class="spin"></span><span class="btn-label"></span>
+      </button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Pipeline</h2></div>
+    <div class="pipeline" id="pipeline"></div>
+
+    <div id="detailPanel">
+      <div class="detail-empty" id="detailEmpty">Run a request, then click any agent above to see exactly what it received and produced.</div>
+      <div id="detailContent" style="display:none;">
+        <div class="detail-head">
+          <span class="detail-swatch" id="detailSwatch"></span>
+          <div>
+            <div class="detail-summary" id="detailSummary"></div>
+          </div>
+        </div>
+        <div class="detail-sub" id="detailSub"></div>
+        <div class="json-wrap">
+          <button class="copy-btn" id="copyBtn">Copy JSON</button>
+          <div class="json-view" id="detailJson"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="timelinePanel" style="display:none;">
+    <h2>Run timeline</h2>
+    <ul class="timeline" id="timeline"></ul>
+  </section>
+
+  <footer class="foot">erp-agent-prototype · docs/schemas/ define the contract each agent hands to the next</footer>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

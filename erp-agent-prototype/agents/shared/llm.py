@@ -1,9 +1,10 @@
 """
 agents/shared/llm.py
 --------------------
-Thin wrapper around the Anthropic Claude API.
+Thin wrapper around the Groq API (OpenAI-compatible chat completions,
+served on Groq's LPU inference).
 
-- Loads ANTHROPIC_API_KEY from .env automatically.
+- Loads GROQ_API_KEY from .env automatically.
 - Prepends docs/master_prompt.md to every system prompt.
 - Returns a parsed dict when the model outputs valid JSON;
   raises ValueError with the raw text otherwise.
@@ -22,13 +23,22 @@ import json
 import os
 from pathlib import Path
 
-import anthropic
 from dotenv import load_dotenv
+from groq import Groq
 
 load_dotenv()
 
-_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
-_MODEL = os.getenv("CLAUDE_MODEL", "claude-sonnet-4-5")
+_API_KEY = os.getenv("GROQ_API_KEY", "")
+# llama-3.3-70b-versatile is the default: the most reliable of Groq's models
+# at following "respond with ONLY a JSON object" instructions, which every
+# agent in this pipeline depends on for schema validation. Override
+# GROQ_MODEL in .env to swap in openai/gpt-oss-120b (stronger multi-step
+# reasoning for planner/composer, still fast) or llama-3.1-8b-instant
+# (cheapest/fastest, fine for the classify step, weaker on planning).
+# Avoid reasoning models like deepseek-r1-distill-* here — they tend to
+# emit <think>...</think> preambles that break the strict single-JSON-object
+# contract this codebase relies on.
+_MODEL = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
 
 # Locate master_prompt.md relative to repo root
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -63,27 +73,29 @@ def call_llm(
     temperature: float = 0.0,
 ) -> dict:
     """
-    Call Claude with master_prompt + agent_prompt as system, user_message as user.
+    Call Groq with master_prompt + agent_prompt as system, user_message as user.
     Returns parsed JSON dict.
     Raises ValueError if response is not valid JSON.
     """
     if not _API_KEY:
         raise RuntimeError(
-            "ANTHROPIC_API_KEY not set. Add it to your .env file."
+            "GROQ_API_KEY not set. Add it to your .env file."
         )
 
     system_prompt = f"{_MASTER_PROMPT}\n\n{agent_prompt}".strip()
 
-    client = anthropic.Anthropic(api_key=_API_KEY)
-    response = client.messages.create(
+    client = Groq(api_key=_API_KEY)
+    response = client.chat.completions.create(
         model=_MODEL,
         max_tokens=max_tokens,
         temperature=temperature,
-        system=system_prompt,
-        messages=[{"role": "user", "content": user_message}],
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_message},
+        ],
     )
 
-    raw = response.content[0].text.strip()
+    raw = response.choices[0].message.content.strip()
 
     # Strip markdown fences if model wrapped output in ```json ... ```
     if raw.startswith("```"):

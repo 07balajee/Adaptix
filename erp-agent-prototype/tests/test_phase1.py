@@ -171,10 +171,10 @@ class TestMasterPrompt:
 class TestLLMHelper:
 
     def test_llm_raises_without_api_key(self, monkeypatch):
-        monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+        monkeypatch.setenv("GROQ_API_KEY", "")
         # Re-import to pick up patched env
         import importlib
         import agents.shared.llm as llm_mod
         importlib.reload(llm_mod)
-        with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY"):
+        with pytest.raises(RuntimeError, match="GROQ_API_KEY"):
             llm_mod.call_llm("sys", "user", "test")

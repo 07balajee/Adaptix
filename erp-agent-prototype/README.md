@@ -65,6 +65,20 @@ Short version: `main` (always demoable) <- `dev` (integration) <- one branch
 per agent, e.g. `agent/planner`, `software/core-platform`. Nobody changes a
 schema in `docs/schemas/` unilaterally — flag it to the other two first.
 
+## Web UI
+
+`webapp/` is a small FastAPI app that visualizes the pipeline live — each
+agent lights up as it finishes, and you can click any node to see the exact
+JSON it handed to the next agent.
+
+```
+.venv\Scripts\Activate.ps1
+uvicorn webapp.server:app --reload
+```
+
+Then open http://127.0.0.1:8000. The status chips at the top show whether
+`GROQ_API_KEY` and the database are reachable before you run anything.
+
 ## Getting started
 
 1. `cp .env.example .env` and fill in your API key.
