@@ -1,0 +1,44 @@
+[
+  {
+    "component_type": "DataTable",
+    "required_props": ["title", "columns"],
+    "allowed_bindings_shape": "table.field[]",
+    "description": "A paginated, sortable table that displays rows from one or more bound fields."
+  },
+  {
+    "component_type": "StatCard",
+    "required_props": ["title"],
+    "allowed_bindings_shape": "table.field[]",
+    "description": "A summary card showing an aggregated value (sum, count, average) for a bound field, optionally split by a categorical field."
+  },
+  {
+    "component_type": "Form",
+    "required_props": ["title", "submit_action"],
+    "allowed_bindings_shape": "table.field[]",
+    "description": "A data-entry form that writes to one or more bound fields on submit."
+  },
+  {
+    "component_type": "ApprovalQueue",
+    "required_props": ["role_required"],
+    "allowed_bindings_shape": "table.field[]",
+    "description": "A review queue showing records pending a status change; only visible to users with the required role."
+  },
+  {
+    "component_type": "ComputedField",
+    "required_props": ["label", "function_ref"],
+    "allowed_bindings_shape": "table.field[]",
+    "description": "Displays a derived value produced by a named logic function (core or tenant override)."
+  },
+  {
+    "component_type": "Chart",
+    "required_props": ["title", "chart_type"],
+    "allowed_bindings_shape": "table.field[]",
+    "description": "A bar, line, or pie chart visualising aggregated bound data. chart_type: bar | line | pie"
+  },
+  {
+    "component_type": "KanbanView",
+    "required_props": ["title", "status_field"],
+    "allowed_bindings_shape": "table.field[]",
+    "description": "A board view grouping records by a status enum field into swim-lane columns."
+  }
+]

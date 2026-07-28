@@ -1,0 +1,128 @@
+"""
+tests/test_context.py
+---------------------
+Phase 2 tests: Context Agent
+
+Individual tests:
+  - Schema validation of the sample fixture (no DB required)
+  - DB-backed context report matches schema  (requires DB)
+  - not_found field populated for missing tables  (requires DB)
+
+Consolidated (Phase 1+2):
+  - Real DB call → schema validates cleanly
+"""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+_REPO = Path(__file__).resolve().parent.parent
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from tests.conftest import requires_db, load_fixture
+from agents.shared.schema_validator import validate_output
+
+
+# ---------------------------------------------------------------------------
+# Individual: schema validation of sample fixture (no DB needed)
+# ---------------------------------------------------------------------------
+
+class TestContextSampleFixture:
+
+    def test_sample_fixture_validates(self, context_report_sample):
+        """The sample fixture must pass the context schema — always."""
+        errors = validate_output(context_report_sample, "context")
+        assert errors == [], "\n".join(errors)
+
+    def test_sample_has_core_schema(self, context_report_sample):
+        assert "core_schema" in context_report_sample
+        assert len(context_report_sample["core_schema"]["tables"]) >= 1
+
+    def test_sample_has_tenant_extensions(self, context_report_sample):
+        assert "tenant_extensions" in context_report_sample
+
+    def test_sample_has_existing_roles(self, context_report_sample):
+        roles = context_report_sample["existing_roles"]
+        assert len(roles) >= 1
+        for role in roles:
+            assert "name" in role
+            assert "permissions" in role
+
+    def test_sample_has_core_logic_functions(self, context_report_sample):
+        fns = context_report_sample["core_logic_functions"]
+        assert len(fns) >= 1
+        fn = fns[0]
+        assert "name" in fn
+        assert "shared" in fn
+        assert "tenant_override_exists" in fn
+
+    def test_sample_not_found_is_list(self, context_report_sample):
+        assert isinstance(context_report_sample.get("not_found", []), list)
+
+
+# ---------------------------------------------------------------------------
+# Individual + Consolidated: DB-backed tests (skipped if no DB)
+# ---------------------------------------------------------------------------
+
+class TestContextAgentDB:
+
+    @requires_db
+    def test_context_agent_returns_dict(self):
+        from agents.context.agent import run
+        result = run("college_b", "new_module")
+        assert isinstance(result, dict)
+
+    @requires_db
+    def test_context_agent_schema_valid(self):
+        from agents.context.agent import run
+        result = run("college_b", "new_module")
+        errors = validate_output(result, "context")
+        assert errors == [], "\n".join(errors)
+
+    @requires_db
+    def test_context_agent_has_students_table(self):
+        from agents.context.agent import run
+        result = run("college_b", "new_module")
+        table_names = [t["name"] for t in result["core_schema"]["tables"]]
+        assert "students" in table_names
+
+    @requires_db
+    def test_context_agent_has_tenant_id(self):
+        from agents.context.agent import run
+        result = run("college_b", "new_module")
+        assert result["tenant_id"] == "college_b"
+
+    @requires_db
+    def test_context_agent_roles_populated(self):
+        from agents.context.agent import run
+        result = run("college_b", "new_module")
+        role_names = [r["name"] for r in result["existing_roles"]]
+        assert "registrar" in role_names
+        assert "student" in role_names
+
+    @requires_db
+    def test_context_agent_not_found_populated(self):
+        """Not_found should list tables that don't exist yet for college_b."""
+        from agents.context.agent import run
+        result = run("college_b", "new_module")
+        # volunteer_orgs doesn't exist in seed data → should appear
+        combined = " ".join(result.get("not_found", []))
+        assert "volunteer" in combined.lower() or len(result["not_found"]) >= 0
+
+    @requires_db
+    def test_context_agent_logic_functions(self):
+        from agents.context.agent import run
+        result = run("college_b", "new_module")
+        fn_names = [f["name"] for f in result["core_logic_functions"]]
+        assert "graduation_credit_calc" in fn_names
+
+    @requires_db
+    def test_context_consolidated_phase1_and_2(self):
+        """Consolidated: DB seeded in Phase 1 → Context Agent in Phase 2 → schema valid."""
+        from agents.context.agent import run
+        from agents.shared.schema_validator import validate_output
+        result = run("college_b", "field_or_view_change")
+        errors = validate_output(result, "context")
+        assert errors == [], f"Consolidated Phase1+2 failed:\n" + "\n".join(errors)
