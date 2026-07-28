@@ -1,0 +1,76 @@
+{
+  "tenant_id": "college_b",
+  "new_entities": [
+    {
+      "name": "volunteer_orgs",
+      "scope": "tenant_extension",
+      "fields": [
+        { "name": "id", "type": "uuid_ref", "nullable": false },
+        { "name": "name", "type": "string", "nullable": false },
+        { "name": "contact_email", "type": "string", "nullable": true }
+      ]
+    },
+    {
+      "name": "volunteer_hours",
+      "scope": "tenant_extension",
+      "fields": [
+        { "name": "id", "type": "uuid_ref", "nullable": false },
+        { "name": "student_id", "type": "uuid_ref", "nullable": false },
+        { "name": "org_id", "type": "uuid_ref", "nullable": false },
+        { "name": "date", "type": "date", "nullable": false },
+        { "name": "hours", "type": "float", "nullable": false },
+        { "name": "status", "type": "enum", "enum_values": ["pending", "verified"], "nullable": false },
+        { "name": "verified_by", "type": "uuid_ref", "nullable": true }
+      ]
+    }
+  ],
+  "new_relations": [
+    {
+      "from_table": "volunteer_hours",
+      "from_field": "student_id",
+      "to_table": "students",
+      "to_field": "id",
+      "type": "many_to_one"
+    },
+    {
+      "from_table": "volunteer_hours",
+      "from_field": "org_id",
+      "to_table": "volunteer_orgs",
+      "to_field": "id",
+      "type": "many_to_one"
+    }
+  ],
+  "field_additions": [],
+  "logic_changes": [
+    {
+      "target": "graduation_credit_calc",
+      "touches_core": true,
+      "change_description": "Create a college_b-scoped override of graduation_credit_calc that adds verified volunteer_hours as an eligible credit source, capped at a configurable max hours. Core function itself is untouched."
+    }
+  ],
+  "role_changes": [
+    {
+      "name": "ngo_coordinator",
+      "is_new": true,
+      "permissions": [
+        { "resource": "volunteer_hours", "action": "read", "scope": "assigned_org_only" },
+        { "resource": "volunteer_hours", "action": "verify", "scope": "assigned_org_only" }
+      ]
+    }
+  ],
+  "ui_changes": [
+    {
+      "view": "student_dashboard",
+      "action": "add_widget",
+      "component_description": "Running total of volunteer hours, split pending vs verified",
+      "bindings": ["volunteer_hours.hours", "volunteer_hours.status"]
+    },
+    {
+      "view": "hour_approval_queue",
+      "action": "add_screen",
+      "component_description": "Queue for ngo_coordinator to review and verify pending hour submissions for their org",
+      "bindings": ["volunteer_hours.status", "volunteer_hours.student_id", "volunteer_hours.hours"]
+    }
+  ],
+  "open_questions": []
+}

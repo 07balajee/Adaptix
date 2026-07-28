@@ -1,0 +1,43 @@
+{
+  "$id": "orchestrator",
+  "input": {
+    "type": "object",
+    "required": ["tenant_id", "raw_request"],
+    "properties": {
+      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
+      "raw_request": { "type": "string" },
+      "conversation_history": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "role": { "type": "string", "enum": ["user", "agent"] },
+            "content": { "type": "string" }
+          }
+        }
+      },
+      "pipeline_result": {
+        "type": ["object", "null"],
+        "description": "populated on a later turn once downstream agents finish",
+        "properties": {
+          "validator_report": { "$ref": "validator#/output" },
+          "escalation": { "$ref": "shared_defs#/definitions/Escalation" }
+        }
+      }
+    }
+  },
+  "output": {
+    "type": "object",
+    "required": ["tenant_id", "request_type", "raw_request", "user_facing_summary"],
+    "properties": {
+      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
+      "request_type": { "type": "string", "enum": ["field_or_view_change", "new_module", "unclear"] },
+      "raw_request": { "type": "string" },
+      "user_facing_summary": { "type": "string" },
+      "clarifying_question": {
+        "type": ["string", "null"],
+        "description": "set only if request_type == 'unclear'; if set, pipeline halts here"
+      }
+    }
+  }
+}

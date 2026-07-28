@@ -1,0 +1,28 @@
+# secrets
+.env
+*.local
+
+# node
+node_modules/
+dist/
+build/
+.next/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# db / sandbox data
+*.sqlite3
+*.db
+/software/core-platform/data/
+
+# editor / os
+.DS_Store
+.vscode/
+.idea/
+
+# logs
+*.log

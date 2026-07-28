@@ -1,0 +1,53 @@
+{
+  "$id": "compiler",
+  "input": {
+    "type": "object",
+    "required": ["tenant_id", "ordered_changeset", "component_registry"],
+    "properties": {
+      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
+      "ordered_changeset": { "$ref": "composer#/output/properties/ordered_changeset" },
+      "component_registry": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["component_type", "required_props", "allowed_bindings_shape"],
+          "properties": {
+            "component_type": { "type": "string" },
+            "required_props": { "type": "array", "items": { "type": "string" } },
+            "allowed_bindings_shape": { "type": "string", "description": "e.g. 'table.field[]' " }
+          }
+        }
+      }
+    }
+  },
+  "output": {
+    "type": "object",
+    "required": ["tenant_id", "generated_artifacts", "errors"],
+    "properties": {
+      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
+      "generated_artifacts": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["step", "artifact_type", "code", "target_scope"],
+          "properties": {
+            "step": { "type": "integer" },
+            "artifact_type": { "type": "string", "enum": ["migration", "override_function", "role_def", "ui_component"] },
+            "code": { "type": "string" },
+            "target_scope": { "type": "string", "const": "tenant_extension", "description": "must NEVER be 'core'" }
+          }
+        }
+      },
+      "errors": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "step": { "type": "integer" },
+            "reason": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

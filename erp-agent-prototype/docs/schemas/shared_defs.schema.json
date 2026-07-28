@@ -1,0 +1,110 @@
+{
+  "$id": "shared_defs",
+  "definitions": {
+
+    "TenantId": {
+      "type": "string",
+      "description": "Unique identifier for a college/tenant, e.g. 'college_b'"
+    },
+
+    "FieldDef": {
+      "type": "object",
+      "required": ["name", "type"],
+      "properties": {
+        "name": { "type": "string" },
+        "type": {
+          "type": "string",
+          "enum": ["string", "text", "int", "float", "boolean", "date",
+                    "timestamp", "enum", "uuid_ref"]
+        },
+        "enum_values": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "required if type == 'enum'"
+        },
+        "nullable": { "type": "boolean", "default": true }
+      }
+    },
+
+    "TableDef": {
+      "type": "object",
+      "required": ["name", "fields"],
+      "properties": {
+        "name": { "type": "string" },
+        "fields": { "type": "array", "items": { "$ref": "#/definitions/FieldDef" } },
+        "scope": {
+          "type": "string",
+          "enum": ["core", "tenant_extension"],
+          "description": "core = shared by all tenants, never editable by agents"
+        }
+      }
+    },
+
+    "RelationDef": {
+      "type": "object",
+      "required": ["from_table", "from_field", "to_table", "to_field", "type"],
+      "properties": {
+        "from_table": { "type": "string" },
+        "from_field": { "type": "string" },
+        "to_table": { "type": "string" },
+        "to_field": { "type": "string" },
+        "type": { "type": "string", "enum": ["one_to_many", "many_to_one", "many_to_many"] }
+      }
+    },
+
+    "RoleDef": {
+      "type": "object",
+      "required": ["name", "permissions"],
+      "properties": {
+        "name": { "type": "string" },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["resource", "action", "scope"],
+            "properties": {
+              "resource": { "type": "string", "description": "table or view name" },
+              "action": { "type": "string", "enum": ["read", "write", "verify", "delete"] },
+              "scope": {
+                "type": "string",
+                "enum": ["own_records_only", "assigned_org_only", "tenant_wide"],
+                "description": "narrowest scope that satisfies the request wins by default"
+              }
+            }
+          }
+        },
+        "is_new": { "type": "boolean" }
+      }
+    },
+
+    "UIComponentInstance": {
+      "type": "object",
+      "required": ["component_type", "view", "bindings"],
+      "properties": {
+        "component_type": {
+          "type": "string",
+          "description": "must exist in the platform's component_registry"
+        },
+        "view": { "type": "string", "description": "which screen this component belongs to" },
+        "bindings": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "table.field references this component reads/writes"
+        },
+        "props": { "type": "object", "description": "component-specific config, e.g. title, columns" }
+      }
+    },
+
+    "RiskLevel": { "type": "string", "enum": ["low", "medium", "high"] },
+
+    "Escalation": {
+      "type": "object",
+      "required": ["reason", "blocking"],
+      "properties": {
+        "reason": { "type": "string" },
+        "blocking": { "type": "boolean", "const": true },
+        "needs_human_input_on": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}

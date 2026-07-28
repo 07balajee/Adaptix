@@ -1,0 +1,41 @@
+{
+  "$id": "validator",
+  "input": {
+    "type": "object",
+    "required": ["tenant_id", "generated_artifacts"],
+    "properties": {
+      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
+      "generated_artifacts": { "$ref": "compiler#/output/properties/generated_artifacts" }
+    }
+  },
+  "output": {
+    "type": "object",
+    "required": ["tenant_id", "checks", "overall_result"],
+    "properties": {
+      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
+      "checks": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["name", "passed", "detail"],
+          "properties": {
+            "name": {
+              "type": "string",
+              "enum": ["no_core_writes", "no_cross_tenant_access", "permission_scope_test",
+                        "component_mount_test", "binding_resolution_test", "logic_output_test"]
+            },
+            "passed": { "type": "boolean" },
+            "detail": { "type": "string" }
+          }
+        }
+      },
+      "preview_url_or_ref": { "type": "string" },
+      "overall_result": { "type": "string", "enum": ["pass", "fail"] },
+      "blocking_issues": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "required (non-empty) if overall_result == 'fail'"
+      }
+    }
+  }
+}

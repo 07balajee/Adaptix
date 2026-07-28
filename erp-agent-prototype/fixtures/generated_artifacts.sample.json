@@ -1,0 +1,42 @@
+{
+  "tenant_id": "college_b",
+  "generated_artifacts": [
+    {
+      "step": 1,
+      "artifact_type": "migration",
+      "code": "CREATE TABLE college_b_ext.volunteer_orgs (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, contact_email text);",
+      "target_scope": "tenant_extension"
+    },
+    {
+      "step": 2,
+      "artifact_type": "migration",
+      "code": "CREATE TABLE college_b_ext.volunteer_hours (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), student_id uuid NOT NULL REFERENCES core.students(id), org_id uuid NOT NULL REFERENCES college_b_ext.volunteer_orgs(id), date date NOT NULL, hours float NOT NULL, status text NOT NULL DEFAULT 'pending', verified_by uuid);",
+      "target_scope": "tenant_extension"
+    },
+    {
+      "step": 4,
+      "artifact_type": "role_def",
+      "code": "{\"role\": \"ngo_coordinator\", \"tenant\": \"college_b\", \"permissions\": [{\"resource\": \"volunteer_hours\", \"action\": \"read\", \"scope\": \"assigned_org_only\"}, {\"resource\": \"volunteer_hours\", \"action\": \"verify\", \"scope\": \"assigned_org_only\"}]}",
+      "target_scope": "tenant_extension"
+    },
+    {
+      "step": 5,
+      "artifact_type": "override_function",
+      "code": "function graduation_credit_calc__college_b(studentId) {\n  const base = core.graduation_credit_calc(studentId);\n  const verifiedHours = college_b_ext.volunteer_hours\n    .where({ student_id: studentId, status: 'verified' })\n    .sum('hours');\n  const cappedCredit = Math.min(verifiedHours, MAX_VOLUNTEER_CREDIT_HOURS);\n  return base + cappedCredit;\n}",
+      "target_scope": "tenant_extension"
+    },
+    {
+      "step": 6,
+      "artifact_type": "ui_component",
+      "code": "{\"component_type\": \"StatCard\", \"view\": \"student_dashboard\", \"bindings\": [\"volunteer_hours.hours\", \"volunteer_hours.status\"], \"props\": {\"title\": \"Volunteer Hours\", \"split_by\": \"status\"}}",
+      "target_scope": "tenant_extension"
+    },
+    {
+      "step": 7,
+      "artifact_type": "ui_component",
+      "code": "{\"component_type\": \"ApprovalQueue\", \"view\": \"hour_approval_queue\", \"bindings\": [\"volunteer_hours.status\", \"volunteer_hours.student_id\", \"volunteer_hours.hours\"], \"props\": {\"role_required\": \"ngo_coordinator\"}}",
+      "target_scope": "tenant_extension"
+    }
+  ],
+  "errors": []
+}

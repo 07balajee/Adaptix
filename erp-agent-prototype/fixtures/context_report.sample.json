@@ -1,0 +1,85 @@
+{
+  "tenant_id": "college_b",
+  "core_schema": {
+    "tables": [
+      {
+        "name": "students",
+        "scope": "core",
+        "fields": [
+          { "name": "id", "type": "uuid_ref", "nullable": false },
+          { "name": "name", "type": "string", "nullable": false },
+          { "name": "enrollment_year", "type": "int", "nullable": false }
+        ]
+      },
+      {
+        "name": "grades",
+        "scope": "core",
+        "fields": [
+          { "name": "student_id", "type": "uuid_ref", "nullable": false },
+          { "name": "course_id", "type": "uuid_ref", "nullable": false },
+          { "name": "semester", "type": "int", "nullable": false },
+          { "name": "grade", "type": "string", "nullable": false },
+          { "name": "credits", "type": "float", "nullable": false }
+        ]
+      }
+    ]
+  },
+  "tenant_extensions": {
+    "tables": [
+      {
+        "name": "fee_subject_combinations",
+        "scope": "tenant_extension",
+        "fields": [
+          { "name": "student_id", "type": "uuid_ref", "nullable": false },
+          { "name": "combination_code", "type": "string", "nullable": false }
+        ]
+      }
+    ],
+    "fields_added_to_core_tables": [
+      {
+        "core_table": "students",
+        "field": { "name": "correspondence_mode", "type": "boolean", "nullable": false }
+      }
+    ]
+  },
+  "tenant_ui_spec": {
+    "views": [
+      {
+        "name": "student_dashboard",
+        "components": [
+          {
+            "component_type": "StatCard",
+            "view": "student_dashboard",
+            "bindings": ["grades.credits"],
+            "props": { "title": "Total Credits" }
+          }
+        ]
+      }
+    ]
+  },
+  "existing_roles": [
+    {
+      "name": "registrar",
+      "permissions": [
+        { "resource": "students", "action": "read", "scope": "tenant_wide" },
+        { "resource": "students", "action": "write", "scope": "tenant_wide" }
+      ],
+      "is_new": false
+    },
+    {
+      "name": "student",
+      "permissions": [
+        { "resource": "grades", "action": "read", "scope": "own_records_only" }
+      ],
+      "is_new": false
+    }
+  ],
+  "core_logic_functions": [
+    { "name": "graduation_credit_calc", "shared": true, "tenant_override_exists": false }
+  ],
+  "not_found": [
+    "no table for external organizations",
+    "no table for logged volunteer/service hours",
+    "no 'ngo_coordinator' role exists yet"
+  ]
+}

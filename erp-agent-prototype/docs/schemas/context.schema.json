@@ -1,0 +1,73 @@
+{
+  "$id": "context",
+  "input": {
+    "type": "object",
+    "required": ["tenant_id", "request_type"],
+    "properties": {
+      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
+      "request_type": { "type": "string", "enum": ["field_or_view_change", "new_module"] }
+    }
+  },
+  "output": {
+    "type": "object",
+    "required": ["tenant_id", "core_schema", "tenant_extensions", "tenant_ui_spec", "existing_roles", "core_logic_functions"],
+    "properties": {
+      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
+      "core_schema": {
+        "type": "object",
+        "properties": {
+          "tables": { "type": "array", "items": { "$ref": "shared_defs#/definitions/TableDef" } }
+        }
+      },
+      "tenant_extensions": {
+        "type": "object",
+        "properties": {
+          "tables": { "type": "array", "items": { "$ref": "shared_defs#/definitions/TableDef" } },
+          "fields_added_to_core_tables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "core_table": { "type": "string" },
+                "field": { "$ref": "shared_defs#/definitions/FieldDef" }
+              }
+            }
+          }
+        }
+      },
+      "tenant_ui_spec": {
+        "type": "object",
+        "properties": {
+          "views": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "components": { "type": "array", "items": { "$ref": "shared_defs#/definitions/UIComponentInstance" } }
+              }
+            }
+          }
+        }
+      },
+      "existing_roles": { "type": "array", "items": { "$ref": "shared_defs#/definitions/RoleDef" } },
+      "core_logic_functions": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": ["name", "shared", "tenant_override_exists"],
+          "properties": {
+            "name": { "type": "string" },
+            "shared": { "type": "boolean" },
+            "tenant_override_exists": { "type": "boolean" }
+          }
+        }
+      },
+      "not_found": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "explicit list of things the request implied but that don't exist yet — never omit silently"
+      }
+    }
+  }
+}

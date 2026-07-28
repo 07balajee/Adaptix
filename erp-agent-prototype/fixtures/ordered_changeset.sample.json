@@ -1,0 +1,58 @@
+{
+  "tenant_id": "college_b",
+  "ordered_changeset": [
+    {
+      "step": 1,
+      "type": "schema",
+      "depends_on_steps": [],
+      "detail": { "table": "volunteer_orgs" },
+      "risk_level": "low"
+    },
+    {
+      "step": 2,
+      "type": "schema",
+      "depends_on_steps": [],
+      "detail": { "table": "volunteer_hours" },
+      "risk_level": "low"
+    },
+    {
+      "step": 3,
+      "type": "relation",
+      "depends_on_steps": [1, 2],
+      "detail": { "from_table": "volunteer_hours", "to_table": "volunteer_orgs" },
+      "risk_level": "low"
+    },
+    {
+      "step": 4,
+      "type": "permission",
+      "depends_on_steps": [1, 2],
+      "detail": { "role": "ngo_coordinator" },
+      "risk_level": "medium",
+      "risk_reason": "New external-facing role with write access (verify) to student-linked data — scoped to assigned_org_only, checked against existing roles for overlap; no overlap found."
+    },
+    {
+      "step": 5,
+      "type": "logic_override",
+      "depends_on_steps": [2],
+      "detail": { "target": "graduation_credit_calc" },
+      "risk_level": "high",
+      "risk_reason": "graduation_credit_calc is shared core logic used by all tenants. Implemented as a college_b-scoped override function, not an edit to the core function — core untouched, confirmed against context_report.core_logic_functions."
+    },
+    {
+      "step": 6,
+      "type": "ui",
+      "depends_on_steps": [2, 4],
+      "detail": { "view": "student_dashboard", "component_type": "StatCard" },
+      "risk_level": "low"
+    },
+    {
+      "step": 7,
+      "type": "ui",
+      "depends_on_steps": [2, 4],
+      "detail": { "view": "hour_approval_queue", "component_type": "ApprovalQueue" },
+      "risk_level": "low"
+    }
+  ],
+  "conflicts_found": [],
+  "escalations": []
+}
