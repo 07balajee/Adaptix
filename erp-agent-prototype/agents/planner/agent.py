@@ -48,11 +48,38 @@ _AGENT_PROMPT = _load_agent_prompt()
 _OUTPUT_INSTRUCTION = """
 OUTPUT INSTRUCTIONS:
 - Respond with ONLY a single valid JSON object — no prose, no markdown fences.
+- Top-level keys MUST be exactly: tenant_id, new_entities, new_relations,
+  field_additions, logic_changes, role_changes, ui_changes, open_questions.
+  Every array is required — use [] when there's nothing to report for that
+  category. Never omit a key, rename one, or invent extra top-level keys.
 - If you have open_questions, return ONLY the change_plan JSON with a non-empty
   open_questions array. The Orchestrator will escalate automatically.
-- Every logic_change that touches core MUST set touches_core: true and describe
-  a tenant-scoped override in change_description.
-- All new_entities must have scope: "tenant_extension".
+
+Every array below has an EXACT object shape. Do not rename keys, do not add
+extra ones, and do not invent your own field names for any of these:
+
+- "new_entities": each item is {name, fields, scope}. scope MUST always be
+  "tenant_extension". Each item in "fields" is {name, type, nullable,
+  enum_values?}. "type" MUST be exactly one of: "string", "text", "int",
+  "float", "boolean", "date", "timestamp", "enum", "uuid_ref". enum_values is
+  required only when type is "enum".
+- "new_relations": each item is exactly {from_table, from_field, to_table,
+  to_field, type}. "type" MUST be exactly one of: "one_to_many",
+  "many_to_one", "many_to_many". Do not use "from"/"to" or any other names.
+- "field_additions": each item is exactly {table, field}, where "field" has
+  the same shape as a field in new_entities ({name, type, nullable}).
+- "logic_changes": each item is exactly {target, touches_core,
+  change_description}. If touches_core is true, change_description MUST
+  describe a tenant-scoped override, never a core edit.
+- "role_changes": each item is exactly {name, permissions, is_new?}. Each
+  item in "permissions" is exactly {resource, action, scope}, where action is
+  one of "read"|"write"|"verify"|"delete" and scope is one of
+  "own_records_only"|"assigned_org_only"|"tenant_wide". If the request does
+  not require a new or changed role, "role_changes" MUST be [] — do not
+  invent a role change that wasn't asked for.
+- "ui_changes": each item is exactly {view, action, component_description,
+  bindings}. "action" MUST be exactly one of: "add_widget", "add_screen",
+  "modify_widget". "bindings" is an array of "table.field" strings.
 """
 
 

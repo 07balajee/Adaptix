@@ -33,6 +33,9 @@ const STATIC_NODES = [
   { node: "node_format_result", label: "Orchestrator — result" },
 ];
 
+// Where the real, running core-erp app lives — see ../../core-erp
+const CORE_ERP_URL = "http://127.0.0.1:5173";
+
 const EXAMPLES = [
   "Add a volunteering module that tracks hours students log with local NGOs",
   "Show CGPA weighted by elective credits on the student dashboard",
@@ -44,6 +47,7 @@ const els = {
   dotDb: document.getElementById("dotDb"),
   chipModel: document.getElementById("chipModel"),
   tenantSelect: document.getElementById("tenantSelect"),
+  visitErpBtn: document.getElementById("visitErpBtn"),
   requestText: document.getElementById("requestText"),
   examples: document.getElementById("examples"),
   runBtn: document.getElementById("runBtn"),
@@ -93,6 +97,12 @@ async function loadHealth() {
   }
 }
 
+function updateVisitErpLink() {
+  const tenantId = els.tenantSelect.value;
+  if (!tenantId) return;
+  els.visitErpBtn.href = `${CORE_ERP_URL}/login?tenant=${encodeURIComponent(tenantId)}`;
+}
+
 async function loadTenants() {
   try {
     const res = await fetch("/api/tenants");
@@ -101,12 +111,13 @@ async function loadTenants() {
     for (const t of data.tenants) {
       const opt = document.createElement("option");
       opt.value = t.id;
-      opt.textContent = `${t.name} (${t.id})`;
+      opt.textContent = `${t.name} ERP`;
       els.tenantSelect.appendChild(opt);
     }
   } catch (e) {
-    els.tenantSelect.innerHTML = `<option value="college_b">college_b</option>`;
+    els.tenantSelect.innerHTML = `<option value="college_b">College B ERP</option>`;
   }
+  updateVisitErpLink();
 }
 
 function renderExamples() {
@@ -448,6 +459,7 @@ function handleSseEvent(raw) {
 
 els.runBtn.addEventListener("click", runPipeline);
 els.replyBtn.addEventListener("click", retryWithGuidance);
+els.tenantSelect.addEventListener("change", updateVisitErpLink);
 els.copyBtn.addEventListener("click", async () => {
   const payload = els.copyBtn.dataset.payload || "";
   try {

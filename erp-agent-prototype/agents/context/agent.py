@@ -44,8 +44,13 @@ _PG_TYPE_MAP = {
 }
 
 _CORE_TABLES = {
-    "students", "courses", "enrollments", "grades",
-    "fees", "attendance", "roles", "role_permissions"
+    # core-erp's real application tables (erp-agent-prototype now reads and
+    # customizes the actual running core-erp Postgres database, not a
+    # standalone fixture schema)
+    "users", "students", "faculty", "courses", "enrollments", "attendance",
+    "exams", "exam_results", "fee_invoices", "library_books", "library_issues",
+    # agent-facing registries — never customized themselves, but excluded
+    # from "core_schema.tables" reporting since they aren't app data tables
 }
 
 
@@ -205,22 +210,20 @@ def _infer_not_found(
     request_type: str,
 ) -> list[str]:
     """
-    Report things that are commonly missing for this tenant.
-    In a real system this would be driven by the request; here we report
-    structural gaps that the Planner needs to know about.
+    Report structural gaps the Planner needs to know about before deciding
+    what to build — driven by what's actually in this tenant's live schema,
+    not a hardcoded example. Every tenant starts on the unmodified core
+    schema, so a fresh tenant reports having no extensions yet; anything
+    else surfaces as extension tables/roles accumulate.
     """
     not_found = []
-    table_names = {t["name"] for t in tenant_extensions.get("tables", [])}
-    role_names  = {r["name"] for r in existing_roles}
-
-    # These are things missing that the sample fixture declares as not_found
-    if "volunteer_orgs" not in table_names:
-        not_found.append("no table for external organizations")
-    if "volunteer_hours" not in table_names:
-        not_found.append("no table for logged volunteer/service hours")
-    if "ngo_coordinator" not in role_names:
-        not_found.append("no 'ngo_coordinator' role exists yet")
-
+    if not tenant_extensions.get("tables"):
+        not_found.append(
+            "no tenant-specific tables exist yet - this tenant is still "
+            "running the unmodified core schema"
+        )
+    if not tenant_extensions.get("fields_added_to_core_tables"):
+        not_found.append("no fields have been added to core tables for this tenant yet")
     return not_found
 
 

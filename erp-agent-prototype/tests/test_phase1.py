@@ -48,8 +48,12 @@ class TestDBConnectivity:
     def test_core_tables_exist(self):
         from agents.shared.db import get_conn, list_tables
         expected = {
-            "tenants", "students", "courses", "enrollments",
-            "grades", "fees", "attendance", "roles", "role_permissions",
+            # core-erp's real application tables (erp-agent-prototype now
+            # points DATABASE_URL at the actual running core-erp database)
+            "tenants", "users", "students", "faculty", "courses", "enrollments",
+            "attendance", "exams", "exam_results", "fee_invoices",
+            "library_books", "library_issues",
+            "roles", "role_permissions",
             "core_logic_functions", "tenant_logic_overrides",
             "tenant_extension_schema_versions", "tenant_ui_spec_versions",
             "component_registry", "changeset_history", "applied_tenant_schemas"

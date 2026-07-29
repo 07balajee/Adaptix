@@ -116,7 +116,7 @@ class TestContextAgentDB:
         from agents.context.agent import run
         result = run("college_b", "new_module")
         fn_names = [f["name"] for f in result["core_logic_functions"]]
-        assert "graduation_credit_calc" in fn_names
+        assert "gpa_calc" in fn_names
 
     @requires_db
     def test_context_consolidated_phase1_and_2(self):

@@ -89,9 +89,23 @@ def run(
         label="compiler",
     )
 
-    result.setdefault("tenant_id",           tenant_id)
-    result.setdefault("generated_artifacts", [])
-    result.setdefault("errors",              [])
+    # "generated_artifacts" is this agent's whole output. Recover common
+    # near-miss key names before failing loudly — see the same pattern in
+    # agents/composer/agent.py for why silent defaulting is worse than this.
+    if "generated_artifacts" not in result:
+        for alias in ("artifacts", "generated_code", "outputs"):
+            if alias in result and isinstance(result[alias], list):
+                result["generated_artifacts"] = result.pop(alias)
+                break
+    if "generated_artifacts" not in result:
+        raise ValueError(
+            f"[compiler] LLM response is missing the required 'generated_artifacts' "
+            f"key (got keys: {list(result.keys())}). Raw response did not match "
+            f"the compiler.schema.json contract."
+        )
+
+    result.setdefault("tenant_id", tenant_id)
+    result.setdefault("errors",    [])
 
     errors = validate_output(result, "compiler")
     if errors:

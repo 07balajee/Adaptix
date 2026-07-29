@@ -199,7 +199,28 @@ select:focus, textarea:focus {
 
 .form-row { display: flex; gap: 16px; margin-bottom: 14px; flex-wrap: wrap; }
 .form-row .grow { flex: 1; min-width: 240px; }
-.form-row .fixed { width: 230px; }
+.form-row .fixed { width: 320px; }
+
+.tenant-row { display: flex; gap: 8px; }
+.tenant-row select { flex: 1; min-width: 0; }
+
+.visit-erp-btn {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 13px;
+  border-radius: 10px;
+  border: 1.5px solid var(--indigo-line);
+  background: var(--indigo-soft);
+  color: var(--indigo);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.visit-erp-btn svg { width: 15px; height: 15px; }
+.visit-erp-btn:hover { background: var(--indigo); border-color: var(--indigo); color: white; transform: translateY(-1px); box-shadow: var(--shadow-sm); }
 
 .examples { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 4px; }
 

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="/static/style.css" />
+<link rel="stylesheet" href="/static/style.css?v=3" />
 </head>
 <body>
 <div class="ambient"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>
@@ -51,7 +51,13 @@
     <div class="form-row">
       <div class="fixed">
         <label class="field-label" for="tenantSelect">Tenant</label>
-        <select id="tenantSelect"></select>
+        <div class="tenant-row">
+          <select id="tenantSelect"></select>
+          <a id="visitErpBtn" class="visit-erp-btn" href="#" target="_blank" rel="noopener" title="Open this tenant's live ERP in a new tab">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 17V9l6-4 6 4v8" stroke-linejoin="round"/><path d="M10 17v-4h4v4"/></svg>
+            Open ERP
+          </a>
+        </div>
       </div>
       <div class="grow">
         <label class="field-label" for="requestText">What should change?</label>
@@ -98,6 +104,6 @@
   <footer class="foot">erp-agent-prototype · docs/schemas/ define the contract each agent hands to the next</footer>
 </div>
 
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=3"></script>
 </body>
 </html>
