@@ -1,0 +1,51 @@
+{
+  "$id": "conflict_resolver",
+  "input": {
+    "type": "object",
+    "required": ["tenant_id", "change_plan", "context_report", "conflicting_changeset"],
+    "properties": {
+      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
+      "change_plan": { "$ref": "planner#/output" },
+      "context_report": { "$ref": "context#/output" },
+      "conflicting_changeset": { "$ref": "composer#/output" },
+      "prior_changesets_for_tenant": {
+        "type": "array",
+        "items": { "$ref": "composer#/output" },
+        "description": "optional, for reusing an existing resolution pattern"
+      }
+    }
+  },
+  "output": {
+    "type": "object",
+    "required": ["tenant_id", "resolved", "resolution_notes"],
+    "properties": {
+      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
+      "resolved": { "type": "boolean" },
+      "ordered_changeset": {
+        "type": "array",
+        "description": "required if resolved == true; corrected changeset in the same shape as composer#/output/ordered_changeset",
+        "items": {
+          "type": "object",
+          "required": ["step", "type", "depends_on_steps", "detail", "risk_level"],
+          "properties": {
+            "step": { "type": "integer", "minimum": 1 },
+            "type": { "type": "string", "enum": ["schema", "relation", "permission", "logic_override", "ui"] },
+            "depends_on_steps": { "type": "array", "items": { "type": "integer" } },
+            "detail": { "type": "object" },
+            "risk_level": { "$ref": "shared_defs#/definitions/RiskLevel" },
+            "risk_reason": { "type": "string" }
+          }
+        }
+      },
+      "escalations": {
+        "type": "array",
+        "description": "required if resolved == false; carried over or sharpened from conflicting_changeset.escalations",
+        "items": { "$ref": "shared_defs#/definitions/Escalation" }
+      },
+      "resolution_notes": {
+        "type": "string",
+        "description": "must address every entry in conflicting_changeset.conflicts_found"
+      }
+    }
+  }
+}

@@ -174,3 +174,59 @@ def promote_pipeline_result(req: PromoteRequest) -> dict:
         raise HTTPException(status_code=500, detail=f"Promotion failed: {exc}") from exc
 
     return {"status": "promoted", **result}
+
+
+class RollbackRequest(BaseModel):
+    tenant_id: str
+
+
+@app.post("/api/pipeline/rollback")
+def rollback_pipeline_result(req: RollbackRequest) -> dict:
+    """
+    Human-triggered undo: reverts a tenant's live UI spec / schema spec to
+    the version that was live before the most recent promotion. Standalone
+    from the main pipeline — called only when a human decides a promoted
+    change needs to be undone.
+    """
+    from agents.rollback.rollback import rollback_tenant, RollbackRejected
+
+    try:
+        result = rollback_tenant(req.tenant_id)
+    except RollbackRejected as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Rollback failed: {exc}") from exc
+
+    return {"status": "rolled_back", **result}
+
+
+class ResolveConflictRequest(BaseModel):
+    tenant_id: str
+    change_plan: dict[str, Any]
+    context_report: dict[str, Any]
+    conflicting_changeset: dict[str, Any]
+    prior_changesets: list[dict] = []
+
+
+@app.post("/api/pipeline/resolve-conflict")
+def resolve_conflict(req: ResolveConflictRequest) -> dict:
+    """
+    Human-triggered auto-resolution attempt: takes a Composer run that came
+    back with conflicts_found/escalations and asks the Conflict Resolver
+    Agent to fix it, instead of the human resolving it by hand. Standalone
+    from the main pipeline — called explicitly from the UI's escalation view.
+    """
+    from agents.conflict_resolver.agent import run as resolve_run
+
+    try:
+        result = resolve_run(
+            req.tenant_id,
+            req.change_plan,
+            req.context_report,
+            req.conflicting_changeset,
+            prior_changesets=req.prior_changesets,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Conflict resolution failed: {exc}") from exc
+
+    return result

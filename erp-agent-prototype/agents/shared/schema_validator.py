@@ -29,7 +29,8 @@ _REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 _SCHEMA_DIR = _REPO_ROOT / "docs" / "schemas"
 
 _AGENT_NAMES = {
-    "orchestrator", "context", "planner", "composer", "compiler", "validator"
+    "orchestrator", "context", "planner", "composer", "compiler", "validator",
+    "conflict_resolver",
 }
 
 
