@@ -53,6 +53,9 @@ router.post("/issue", requireRole("faculty"), async (req, res) => {
     if (!book) throw Object.assign(new Error("Book not found"), { status: 404 });
     if (book.available_copies < 1) throw Object.assign(new Error("No copies available"), { status: 409 });
 
+    const student = (await client.query(`SELECT id FROM students WHERE id = $1 AND tenant_id = $2`, [studentId, req.user.tenantId])).rows[0];
+    if (!student) throw Object.assign(new Error("Student not found"), { status: 404 });
+
     await client.query(`UPDATE library_books SET available_copies = available_copies - 1 WHERE id = $1`, [bookId]);
     const issue = (await client.query(
       `INSERT INTO library_issues (tenant_id, book_id, student_id, due_at) VALUES ($1,$2,$3,$4) RETURNING *`,

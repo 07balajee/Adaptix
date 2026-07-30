@@ -27,3 +27,6 @@ export const IconLogout = (p) => (
 export const IconCheck = (p) => (
   <svg viewBox="0 0 24 24" {...base} {...p}><path d="M20 6 9 17l-5-5" /></svg>
 );
+export const IconCustom = (p) => (
+  <svg viewBox="0 0 24 24" {...base} {...p}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><path d="M17 14v3M15.5 15.5h3" /></svg>
+);

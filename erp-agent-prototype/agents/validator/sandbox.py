@@ -18,11 +18,7 @@ from __future__ import annotations
 import re
 
 from agents.shared.db import get_sandbox_conn
-
-
-def _tenant_schema(tenant_id: str) -> str:
-    """Return the extension schema name for a tenant."""
-    return f"{tenant_id}_ext"
+from agents.shared.migrations import apply_migration_artifacts, tenant_schema as _tenant_schema
 
 
 def apply_migrations(tenant_id: str, artifacts: list[dict]) -> str:
@@ -31,27 +27,8 @@ def apply_migrations(tenant_id: str, artifacts: list[dict]) -> str:
 
     Returns a preview reference string (e.g. 'sandbox://college_b/draft').
     """
-    schema = _tenant_schema(tenant_id)
-    migration_artifacts = [
-        a for a in artifacts if a.get("artifact_type") == "migration"
-    ]
-
     with get_sandbox_conn() as conn:
-        with conn.cursor() as cur:
-            # Create tenant extension schema if not exists
-            cur.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
-
-            for artifact in migration_artifacts:
-                sql = artifact.get("code", "")
-                if sql.strip():
-                    try:
-                        cur.execute(sql)
-                    except Exception as e:
-                        # Roll back this statement but continue (sandbox is throwaway)
-                        conn.rollback()
-                        raise RuntimeError(
-                            f"Migration failed for step {artifact.get('step')}: {e}"
-                        ) from e
+        apply_migration_artifacts(conn, tenant_id, artifacts)
 
     return f"sandbox://{tenant_id}/draft"
 

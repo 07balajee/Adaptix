@@ -26,9 +26,12 @@ router.post("/login", async (req, res) => {
   let profile = null;
   if (user.role === "student") {
     profile = (await pool.query(`SELECT * FROM students WHERE user_id = $1`, [user.id])).rows[0];
-  } else {
+  } else if (user.role === "faculty") {
     profile = (await pool.query(`SELECT * FROM faculty WHERE user_id = $1`, [user.id])).rows[0];
   }
+  // Any other role (e.g. an agent-created role like ngo_coordinator) has no
+  // student/faculty profile table today — leave profile null rather than
+  // mis-querying faculty for a role that isn't faculty.
 
   const token = jwt.sign(
     { sub: user.id, tenantId: user.tenant_id, role: user.role, profileId: profile?.id, email: user.email, fullName: user.full_name },

@@ -92,6 +92,6 @@ def validation_report_sample():
 
 @pytest.fixture(scope="session")
 def component_registry():
-    path = _REPO / "software" / "core-platform" / "component_registry.json"
+    path = _REPO / "registries" / "component_registry.json"
     with open(path, encoding="utf-8") as f:
         return json.load(f)

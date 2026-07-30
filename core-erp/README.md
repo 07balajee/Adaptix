@@ -82,6 +82,24 @@ change:
 pg_dump -U erp_app -h 127.0.0.1 -d core_erp | psql -U erp_app -h 127.0.0.1 -d core_erp_sandbox
 ```
 
+## Tests
+
+`backend/tests/` covers auth (login, JWT claims, `requireAuth`/`requireRole`)
+and tenant isolation across `students`, `fees`, and `library` — including a
+regression test for a fixed bug where a faculty member could issue a book to
+another tenant's student. Tests run against a dedicated `core_erp_test`
+database (never the real `core_erp`/`core_erp_sandbox`), created once with:
+
+```powershell
+psql -U postgres -h 127.0.0.1 -c "CREATE DATABASE core_erp_test OWNER erp_app"
+```
+
+Then, from `backend/`:
+
+```powershell
+npm test    # applies schema.sql to core_erp_test, then runs node's test runner
+```
+
 ## Demo accounts
 
 All demo accounts share the password `password123`. The login page has a
@@ -97,9 +115,13 @@ account for whichever tenant you pick.
 
 ## Why this is separate from `erp-agent-prototype`
 
-`erp-agent-prototype/software/core-platform` is a placeholder for the same
-concept, owned by a teammate on that project's branching model. This app
-lives at the Adaptix root instead so it doesn't collide with that repo
-layout or its tests. `erp-agent-prototype/.env` now points `DATABASE_URL`
-and `SANDBOX_DATABASE_URL` directly at `core_erp` / `core_erp_sandbox` —
-the two projects share one real database, not just a compatible shape.
+`erp-agent-prototype/software/core-platform` was originally planned to hold
+the same concept, as a placeholder owned by a teammate on that project's
+branching model. It was never built out and has since been removed — this
+app lives at the Adaptix root instead so it doesn't collide with that repo
+layout or its tests. The one artifact from that plan that's still real and
+in active use, `component_registry.json`, now lives at
+`erp-agent-prototype/registries/component_registry.json`.
+`erp-agent-prototype/.env` points `DATABASE_URL` and `SANDBOX_DATABASE_URL`
+directly at `core_erp` / `core_erp_sandbox` — the two projects share one
+real database, not just a compatible shape.

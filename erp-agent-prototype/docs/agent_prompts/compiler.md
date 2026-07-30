@@ -19,9 +19,8 @@ INPUT:
   "tenant_id": string,
   "ordered_changeset": [ ...fixtures/ordered_changeset.sample.json... ],
   "component_registry": [...]   // pull this live from
-                                  // software/core-platform's actual
-                                  // component registry — don't hardcode
-                                  // a separate copy
+                                  // registries/component_registry.json —
+                                  // don't hardcode a separate copy
 }
 
 YOUR JOB, PER STEP, IN ORDER:

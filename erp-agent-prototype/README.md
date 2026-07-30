@@ -44,7 +44,7 @@ them snap together.
 |---|---|
 | Person A | Orchestrator, Planner, Composer |
 | Person B | Context Agent, Compiler Agent |
-| Person C | Validator Agent, base software (`software/core-platform`) |
+| Person C | Validator Agent, base software (superseded by `../core-erp`) |
 
 ## Repo layout
 
@@ -55,15 +55,18 @@ docs/
   schemas/                  JSON Schema contracts (input/output) per agent
 fixtures/                   sample valid payloads for every handoff point
 agents/<name>/              each agent's implementation
-software/core-platform/     the base ERP app all agents operate on
+registries/                 shared platform registries (e.g. component_registry.json)
 scripts/validate_schema.py  run this against your agent's output before opening a PR
 ```
+
+The base ERP app all agents operate on lives at `../core-erp` (real Postgres +
+Express + React app), not in this repo — see `../core-erp/README.md` for why.
 
 ## Branching model — see `CONTRIBUTING.md`
 
 Short version: `main` (always demoable) <- `dev` (integration) <- one branch
-per agent, e.g. `agent/planner`, `software/core-platform`. Nobody changes a
-schema in `docs/schemas/` unilaterally — flag it to the other two first.
+per agent, e.g. `agent/planner`. Nobody changes a schema in `docs/schemas/`
+unilaterally — flag it to the other two first.
 
 ## Web UI
 

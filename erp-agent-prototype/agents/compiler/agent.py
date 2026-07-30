@@ -12,7 +12,7 @@ Usage:
     result = run(
         tenant_id="college_b",
         ordered_changeset=[...],    # Composer output
-        component_registry=[...],   # from software/core-platform/component_registry.json
+        component_registry=[...],   # from registries/component_registry.json
     )
 """
 
@@ -26,7 +26,7 @@ from agents.shared.schema_validator import validate_output
 
 _REPO = Path(__file__).resolve().parent.parent.parent
 _PROMPT_PATH = _REPO / "docs" / "agent_prompts" / "compiler.md"
-_REGISTRY_PATH = _REPO / "software" / "core-platform" / "component_registry.json"
+_REGISTRY_PATH = _REPO / "registries" / "component_registry.json"
 
 
 def _load_agent_prompt() -> str:

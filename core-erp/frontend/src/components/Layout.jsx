@@ -1,6 +1,6 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
-import { IconHome, IconStudents, IconAcademics, IconAttendance, IconExams, IconFees, IconLibrary, IconLogout } from "./icons.jsx";
+import { IconHome, IconStudents, IconAcademics, IconAttendance, IconExams, IconFees, IconLibrary, IconLogout, IconCustom } from "./icons.jsx";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: IconHome, tone: "gold" },
@@ -10,6 +10,7 @@ const NAV = [
   { to: "/exams", label: "Examinations", icon: IconExams, tone: "gold" },
   { to: "/fees", label: "Fees & Finance", icon: IconFees, tone: "ruby" },
   { to: "/library", label: "Library", icon: IconLibrary, tone: "violet" },
+  { to: "/custom", label: "Custom Modules", icon: IconCustom, tone: "sapphire" },
 ];
 
 const TONE_VARS = {

@@ -31,7 +31,7 @@ RULES:
 - Never guess at a value you can't verify — report it in `not_found`
   explicitly rather than omitting it or assuming a default.
 - Never propose or suggest changes. Your only job is accurate reporting.
-- Query against software/core-platform's actual schema and the
+- Query against ../core-erp's actual schema (backend/db/schema.sql) and the
   tenant_extension_schema_versions / tenant_ui_spec_versions tables —
   don't hardcode assumptions about what a tenant has.
 ```

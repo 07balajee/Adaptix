@@ -308,6 +308,27 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .panel h3 { margin: 0 0 16px; font-size: 15px; font-weight: 800; }
 .panel .sub { color: var(--text-faint); font-size: 12.5px; margin: -10px 0 16px; }
 
+/* ---------- Dynamic (ui_spec-driven) registry components ---------- */
+.form-grid { display: flex; flex-direction: column; gap: 14px; max-width: 420px; }
+.form-field { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-soft); font-weight: 600; text-transform: capitalize; }
+.form-field input {
+  border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px;
+  font-size: 13.5px; color: var(--text); font-weight: 500; text-transform: none;
+}
+.form-field input:focus { outline: none; border-color: var(--accent-bright); box-shadow: 0 0 0 3px var(--accent-soft); }
+.form-error { color: var(--danger); font-size: 12.5px; font-weight: 600; }
+
+.approval-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.approval-row:last-child { border-bottom: none; }
+.approval-actions { display: flex; gap: 8px; }
+.btn-approve { background: var(--success-soft); color: var(--success); border: none; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.btn-reject { background: var(--danger-soft); color: var(--danger); border: none; border-radius: 8px; padding: 6px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+
+.kanban-board { display: flex; gap: 16px; overflow-x: auto; }
+.kanban-column { flex: 1; min-width: 220px; background: var(--bg); border-radius: 12px; padding: 12px; }
+.kanban-column h4 { margin: 0 0 10px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-faint); }
+.kanban-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; font-size: 13px; box-shadow: var(--shadow-sm); }
+
 .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-bottom: 22px; perspective: 1000px; }
 
 .stat-card {

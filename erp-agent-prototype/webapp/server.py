@@ -21,10 +21,11 @@ import threading
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from typing import Any
 
 load_dotenv()
 
@@ -144,3 +145,32 @@ def run_pipeline_stream(req: RunRequest) -> StreamingResponse:
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
+
+
+class PromoteRequest(BaseModel):
+    tenant_id: str
+    ordered_changeset: list[dict]
+    generated_artifacts: list[dict]
+    validation_report: dict[str, Any]
+
+
+@app.post("/api/pipeline/promote")
+def promote_pipeline_result(req: PromoteRequest) -> dict:
+    """
+    Human-approval endpoint: takes the exact payload already streamed to the
+    browser at the end of a pipeline run (no server-side pending-approval
+    state — the caller holds it between "preview shown" and "approve
+    clicked") and applies it to the live core_erp database.
+    """
+    from agents.promoter.promote import promote_changeset, PromotionRejected
+
+    try:
+        result = promote_changeset(
+            req.tenant_id, req.ordered_changeset, req.generated_artifacts, req.validation_report
+        )
+    except PromotionRejected as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Promotion failed: {exc}") from exc
+
+    return {"status": "promoted", **result}

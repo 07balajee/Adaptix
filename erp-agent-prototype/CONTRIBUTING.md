@@ -10,8 +10,7 @@ main                          always working, demoable state
        ├─ agent/composer      (Person A)
        ├─ agent/context       (Person B)
        ├─ agent/compiler      (Person B)
-       ├─ agent/validator     (Person C)
-       └─ software/core-platform  (Person C)
+       └─ agent/validator     (Person C)
 ```
 
 - `main` only ever gets updated from `dev`, and only once things are
@@ -57,4 +56,4 @@ other two silently breaks their branch.
 
 Not strict, but prefix with your component so `git log` across `dev` is
 readable: `[planner] handle open_questions escalation path`,
-`[core-platform] add component registry table`.
+`[validator] add component registry table`.

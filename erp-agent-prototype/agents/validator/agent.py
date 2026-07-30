@@ -24,7 +24,7 @@ from pathlib import Path
 from agents.shared.schema_validator import validate_output
 
 _REPO = Path(__file__).resolve().parent.parent.parent
-_REGISTRY_PATH = _REPO / "software" / "core-platform" / "component_registry.json"
+_REGISTRY_PATH = _REPO / "registries" / "component_registry.json"
 
 # Lazy-loaded component registry
 _COMPONENT_REGISTRY: list[dict] | None = None

@@ -177,6 +177,31 @@ CREATE TABLE IF NOT EXISTS roles (
     UNIQUE (tenant_id, name)
 );
 
+-- Make users.role extensible instead of hardcoded to student/faculty: a role
+-- must be registered in `roles` for that tenant before a user can have it —
+-- the same "validate against a fixed registry" pattern already used for UI
+-- components, applied to roles. This is what lets an agent-created role
+-- (e.g. ngo_coordinator) actually become usable by a real logged-in user
+-- instead of being rejected by a 2-value CHECK constraint.
+-- Backfill first so this is safe to re-run against the already-seeded
+-- local core_erp database (every existing user's role becomes a core role
+-- row for its tenant before the FK below is added).
+INSERT INTO roles (tenant_id, name, is_core)
+SELECT DISTINCT tenant_id, role, true FROM users
+ON CONFLICT (tenant_id, name) DO NOTHING;
+
+DO $$
+BEGIN
+    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
+    IF NOT EXISTS (
+        SELECT 1 FROM information_schema.table_constraints
+        WHERE table_name = 'users' AND constraint_name = 'users_role_fkey'
+    ) THEN
+        ALTER TABLE users ADD CONSTRAINT users_role_fkey
+            FOREIGN KEY (tenant_id, role) REFERENCES roles (tenant_id, name);
+    END IF;
+END $$;
+
 CREATE TABLE IF NOT EXISTS role_permissions (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     role_id     UUID NOT NULL REFERENCES roles(id) ON DELETE CASCADE,
