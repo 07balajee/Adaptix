@@ -70,8 +70,8 @@ class TestFullPipelineE2E:
         errors = validate_output(report, "validator")
         assert errors == [], "\n".join(errors)
 
-        # All 6 checks must be present and passed
-        assert len(report["checks"]) == 6
+        # All 8 checks must be present and passed
+        assert len(report["checks"]) == 8
         failed_checks = [c for c in report["checks"] if not c["passed"]]
         assert failed_checks == [], \
             f"Failed checks: {[c['name'] for c in failed_checks]}"

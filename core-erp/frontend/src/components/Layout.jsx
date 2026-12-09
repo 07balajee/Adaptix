@@ -1,5 +1,7 @@
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { useUiSpec } from "../lib/useExtensionData.js";
+import { titleCase } from "../lib/format.js";
 import { IconHome, IconStudents, IconAcademics, IconAttendance, IconExams, IconFees, IconLibrary, IconLogout, IconCustom } from "./icons.jsx";
 
 const NAV = [
@@ -10,8 +12,12 @@ const NAV = [
   { to: "/exams", label: "Examinations", icon: IconExams, tone: "gold" },
   { to: "/fees", label: "Fees & Finance", icon: IconFees, tone: "ruby" },
   { to: "/library", label: "Library", icon: IconLibrary, tone: "violet" },
-  { to: "/custom", label: "Custom Modules", icon: IconCustom, tone: "sapphire" },
 ];
+
+// Every view the tenant's Adaptix agent has promoted into the live ui_spec
+// gets its own sidebar entry (and its own page), right alongside the 6
+// built-in modules — no shared "Custom Modules" umbrella.
+const CUSTOM_TONES = ["sapphire", "indigo", "emerald", "gold", "ruby", "violet"];
 
 const TONE_VARS = {
   indigo: { "--nav-glow": "var(--indigo-glow)", "--nav-color": "var(--indigo-bright)" },
@@ -25,8 +31,18 @@ const TONE_VARS = {
 export default function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const { spec } = useUiSpec();
 
-  const activeLabel = NAV.find((n) => n.to === window.location.pathname)?.label || "Dashboard";
+  const customNav = (spec?.views || []).map((v, i) => ({
+    to: `/custom/${v.name}`,
+    label: titleCase(v.name),
+    icon: IconCustom,
+    tone: CUSTOM_TONES[i % CUSTOM_TONES.length],
+  }));
+  const allNav = [...NAV, ...customNav];
+
+  const activeLabel = allNav.find((n) => n.to === location.pathname)?.label || "Dashboard";
   const initials = (user?.fullName || "?").split(" ").map((s) => s[0]).slice(0, 2).join("").toUpperCase();
 
   return (
@@ -45,7 +61,7 @@ export default function Layout() {
         </div>
 
         <nav className="sidebar-nav">
-          {NAV.map((n) => (
+          {allNav.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}

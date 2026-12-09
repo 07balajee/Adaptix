@@ -3,10 +3,12 @@
   "checks": [
     { "name": "no_core_writes", "passed": true, "detail": "All 6 artifacts have target_scope = tenant_extension. No core table or core function was modified." },
     { "name": "no_cross_tenant_access", "passed": true, "detail": "All bindings and role scopes reference college_b-only tables. No query touches another tenant_id." },
+    { "name": "no_core_table_shadowing", "passed": true, "detail": "No new tenant-extension table reuses a core table's name." },
     { "name": "permission_scope_test", "passed": true, "detail": "Test call as ngo_coordinator for org_id=org_A could not read or verify volunteer_hours rows belonging to org_B. Could not access students.fees or grades." },
     { "name": "component_mount_test", "passed": true, "detail": "StatCard and ApprovalQueue both mounted successfully in sandbox render." },
     { "name": "binding_resolution_test", "passed": true, "detail": "All bindings (volunteer_hours.hours, .status, .student_id) resolved against sandbox schema." },
-    { "name": "logic_output_test", "passed": true, "detail": "graduation_credit_calc__college_b returned base credits + capped verified volunteer hours on 5 sample students; core graduation_credit_calc output for college_a students unchanged." }
+    { "name": "logic_output_test", "passed": true, "detail": "graduation_credit_calc__college_b returned base credits + capped verified volunteer hours on 5 sample students; core graduation_credit_calc output for college_a students unchanged." },
+    { "name": "sandbox_migration_test", "passed": true, "detail": "All migration artifacts applied successfully to the sandbox schema." }
   ],
   "preview_url_or_ref": "https://sandbox.internal/preview/college_b/v7",
   "overall_result": "pass",

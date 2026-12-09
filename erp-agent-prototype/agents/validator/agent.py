@@ -3,7 +3,7 @@ agents/validator/agent.py
 --------------------------
 Validator Agent — last line of defense before human approval.
 
-Runs 6 checks in order; any failure → overall_result = "fail" and pipeline stops.
+Runs 8 checks in order; any failure → overall_result = "fail" and pipeline stops.
 Never touches the live (production) database.
 
 Usage:
@@ -21,6 +21,7 @@ import json
 import re
 from pathlib import Path
 
+from agents.shared.core_tables import CORE_TABLE_NAMES
 from agents.shared.schema_validator import validate_output
 
 _REPO = Path(__file__).resolve().parent.parent.parent
@@ -96,7 +97,51 @@ def _check_no_cross_tenant_access(tenant_id: str, artifacts: list[dict]) -> dict
 
 
 # ---------------------------------------------------------------------------
-# Check 3: permission_scope_test (sandbox-backed when available, static otherwise)
+# Check 3: no_core_table_shadowing
+# ---------------------------------------------------------------------------
+
+_CREATE_TABLE_RE = re.compile(r"CREATE\s+TABLE\s+(?:\"?\w+\"?\.)?\"?(\w+)\"?\s*\(", re.IGNORECASE)
+
+
+def _check_no_core_table_shadowing(artifacts: list[dict]) -> dict:
+    """
+    A new tenant-extension table must never reuse a core table's name. It
+    won't literally collide at the SQL level (different Postgres schema —
+    <tenant>_ext.exam_results vs. public.exam_results), but a same-named
+    table is exactly the kind of thing a human reviewing "what changed"
+    would misread as touching the real one, and it usually means the
+    Planner should have proposed a field_addition to the existing core
+    table instead of a whole new one. Deterministic rather than
+    prompt-only: relying on the Planner/Composer remembering this has
+    already failed once live (a real run created college_a_ext.exam_results
+    instead of adding a field to the existing exam_results table).
+    """
+    migration_artifacts = [a for a in artifacts if a.get("artifact_type") == "migration"]
+    collisions = []
+
+    for artifact in migration_artifacts:
+        match = _CREATE_TABLE_RE.search(artifact.get("code", ""))
+        if match and match.group(1) in CORE_TABLE_NAMES:
+            collisions.append(
+                f"Step {artifact.get('step')}: new table '{match.group(1)}' "
+                f"shadows an existing core table of the same name"
+            )
+
+    if collisions:
+        return {
+            "name": "no_core_table_shadowing",
+            "passed": False,
+            "detail": " | ".join(collisions),
+        }
+    return {
+        "name": "no_core_table_shadowing",
+        "passed": True,
+        "detail": "No new tenant-extension table reuses a core table's name.",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Check 4: permission_scope_test (sandbox-backed when available, static otherwise)
 # ---------------------------------------------------------------------------
 
 def _check_permission_scope_test(tenant_id: str, artifacts: list[dict]) -> dict:
@@ -138,7 +183,7 @@ def _check_permission_scope_test(tenant_id: str, artifacts: list[dict]) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Check 4: component_mount_test
+# Check 5: component_mount_test
 # ---------------------------------------------------------------------------
 
 def _check_component_mount_test(artifacts: list[dict]) -> dict:
@@ -179,7 +224,7 @@ def _check_component_mount_test(artifacts: list[dict]) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Check 5: binding_resolution_test
+# Check 6: binding_resolution_test
 # ---------------------------------------------------------------------------
 
 def _check_binding_resolution_test(tenant_id: str, artifacts: list[dict]) -> dict:
@@ -216,7 +261,7 @@ def _check_binding_resolution_test(tenant_id: str, artifacts: list[dict]) -> dic
 
 
 # ---------------------------------------------------------------------------
-# Check 6: logic_output_test
+# Check 7: logic_output_test
 # ---------------------------------------------------------------------------
 
 def _check_logic_output_test(tenant_id: str, artifacts: list[dict]) -> dict:
@@ -262,27 +307,41 @@ def _check_logic_output_test(tenant_id: str, artifacts: list[dict]) -> dict:
 
 def run(tenant_id: str, generated_artifacts: list[dict]) -> dict:
     """
-    Run all 6 validation checks.
+    Run all 8 validation checks.
     Returns a validated validation_report dict.
     If any check fails, overall_result = 'fail' and blocking_issues is populated.
     """
     checks = [
         _check_no_core_writes(generated_artifacts),
         _check_no_cross_tenant_access(tenant_id, generated_artifacts),
+        _check_no_core_table_shadowing(generated_artifacts),
         _check_permission_scope_test(tenant_id, generated_artifacts),
         _check_component_mount_test(generated_artifacts),
         _check_binding_resolution_test(tenant_id, generated_artifacts),
         _check_logic_output_test(tenant_id, generated_artifacts),
     ]
 
-    # Apply sandbox migrations if sandbox is available
-    preview_ref = f"sandbox://{tenant_id}/preview"
+    # Apply sandbox migrations. This used to catch-and-discard any failure,
+    # which meant overall_result could say "pass" even when the migration
+    # never actually applied (seen live: a bad FK against a nonexistent
+    # "core" schema silently failed here while every other, purely static,
+    # check still passed). "Never mark anything as ready for approval on
+    # partial success" only holds if a failed apply counts as a failure.
+    preview_ref = f"/preview/{tenant_id}"
     try:
         from agents.validator.sandbox import apply_migrations
-        preview_ref = apply_migrations(tenant_id, generated_artifacts)
-    except Exception:
-        # Sandbox not available — keep static preview ref
-        pass
+        apply_migrations(tenant_id, generated_artifacts)
+        checks.append({
+            "name": "sandbox_migration_test",
+            "passed": True,
+            "detail": "All migration artifacts applied successfully to the sandbox schema.",
+        })
+    except Exception as exc:
+        checks.append({
+            "name": "sandbox_migration_test",
+            "passed": False,
+            "detail": f"Migration failed to apply in the sandbox: {exc}",
+        })
 
     failed = [c for c in checks if not c["passed"]]
     overall = "pass" if not failed else "fail"

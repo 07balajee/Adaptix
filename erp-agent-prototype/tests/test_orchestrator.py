@@ -395,3 +395,13 @@ class TestLangGraphStreaming:
             "Compiler ran despite planner escalation"
         assert "run_validator" not in node_names, \
             "Validator ran despite planner escalation"
+
+    def test_classify_request_normalizes_synonyms(self):
+        from agents.orchestrator.agent import classify_request
+        with patch("agents.orchestrator.agent.call_llm", return_value={"request_type": "new_feature"}):
+            res = classify_request("Add parking module", "college_b")
+            assert res["request_type"] == "new_module"
+
+        with patch("agents.orchestrator.agent.call_llm", return_value={"request_type": "view_change"}):
+            res = classify_request("Add widget to dashboard", "college_b")
+            assert res["request_type"] == "field_or_view_change"

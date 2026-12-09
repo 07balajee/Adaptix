@@ -10,7 +10,7 @@
     {
       "step": 2,
       "artifact_type": "migration",
-      "code": "CREATE TABLE college_b_ext.volunteer_hours (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), student_id uuid NOT NULL REFERENCES core.students(id), org_id uuid NOT NULL REFERENCES college_b_ext.volunteer_orgs(id), date date NOT NULL, hours float NOT NULL, status text NOT NULL DEFAULT 'pending', verified_by uuid);",
+      "code": "CREATE TABLE college_b_ext.volunteer_hours (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), student_id uuid NOT NULL REFERENCES students(id), org_id uuid NOT NULL REFERENCES college_b_ext.volunteer_orgs(id), date date NOT NULL, hours float NOT NULL, status text NOT NULL DEFAULT 'pending', verified_by uuid);",
       "target_scope": "tenant_extension"
     },
     {

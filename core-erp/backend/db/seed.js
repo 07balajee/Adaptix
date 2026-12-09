@@ -42,7 +42,7 @@ const TENANTS = [
   {
     id: "college_b",
     name: "College B",
-    roles: ["registrar", "student"], // matches the original erp-agent-prototype fixture story
+    roles: ["registrar", "student", "faculty"], // matches the original erp-agent-prototype fixture story
     faculty: [
       { email: "dr.sharma@core-erp.edu", name: "Dr. Anita Sharma", code: "FAC-001", dept: "Computer Science", designation: "Professor" },
       { email: "prof.iyer@core-erp.edu", name: "Prof. Raghav Iyer", code: "FAC-002", dept: "Mathematics", designation: "Associate Professor" },

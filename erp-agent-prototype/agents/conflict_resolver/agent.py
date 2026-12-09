@@ -29,27 +29,13 @@ import json
 from pathlib import Path
 
 from agents.shared.llm import call_llm
+from agents.shared.prompts import load_agent_prompt
 from agents.shared.schema_validator import validate_output
 
 _REPO = Path(__file__).resolve().parent.parent.parent
 _PROMPT_PATH = _REPO / "docs" / "agent_prompts" / "conflict_resolver.md"
 
-
-def _load_agent_prompt() -> str:
-    text = _PROMPT_PATH.read_text(encoding="utf-8")
-    lines = text.splitlines()
-    inside = False
-    out = []
-    for line in lines:
-        if line.strip().startswith("```"):
-            inside = not inside
-            continue
-        if inside:
-            out.append(line)
-    return "\n".join(out).strip()
-
-
-_AGENT_PROMPT = _load_agent_prompt()
+_AGENT_PROMPT = load_agent_prompt(_PROMPT_PATH, "conflict_resolver.sample.json")
 
 _OUTPUT_INSTRUCTION = """
 OUTPUT INSTRUCTIONS:
@@ -66,6 +52,8 @@ OUTPUT INSTRUCTIONS:
   objects (reason, blocking=true).
 - resolution_notes must address every entry in
   conflicting_changeset.conflicts_found, whether resolved or not.
+- resolution_notes MUST be a single string, never an array — one paragraph
+  covering every conflict, not one list item per conflict.
 """
 
 
@@ -101,8 +89,16 @@ def run(
             f"'resolved' key (got keys: {list(result.keys())})."
         )
     result.setdefault("resolution_notes", "")
+    if isinstance(result["resolution_notes"], list):
+        # Near-miss recovery: models sometimes return one note per conflict
+        # instead of a single string — same category of fix as the alias-key
+        # recovery in composer/compiler, just for a type mismatch instead of
+        # a key-name mismatch.
+        result["resolution_notes"] = " ".join(str(n) for n in result["resolution_notes"])
     if result["resolved"]:
         result.setdefault("ordered_changeset", [])
+        from agents.composer.agent import _normalize_composer_output
+        _normalize_composer_output(result)
     else:
         result.setdefault("escalations", [])
 

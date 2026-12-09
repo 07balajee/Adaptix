@@ -114,3 +114,98 @@ class TestCompilerConsolidated:
             )
         errors = validate_output(result, "compiler")
         assert errors == [], f"Consolidated Phase 1–5:\n" + "\n".join(errors)
+
+    def test_normalize_artifacts_narrows_tenant_wide_write(
+        self, ordered_changeset_sample, component_registry
+    ):
+        import json
+        raw_artifacts = {
+            "tenant_id": "college_b",
+            "generated_artifacts": [
+                {
+                    "step": 7,
+                    "artifact_type": "role_def",
+                    "code": json.dumps({
+                        "role": "parking_manager",
+                        "permissions": [
+                            {"resource": "parking_lots", "action": "write", "scope": "tenant_wide"},
+                            {"resource": "parking_lots", "action": "delete", "scope": "tenant_wide"},
+                            {"resource": "parking_lots", "action": "read", "scope": "tenant_wide"},
+                        ],
+                    }),
+                    "target_scope": "tenant_extension",
+                },
+                {
+                    "step": 4,
+                    "artifact_type": "migration",
+                    "code": "-- FK already defined inline\n;\n",
+                    "target_scope": "tenant_extension",
+                },
+            ],
+            "errors": [],
+        }
+        with patch("agents.compiler.agent.call_llm", return_value=raw_artifacts):
+            from agents.compiler.agent import run
+            result = run(
+                "college_b",
+                ordered_changeset_sample["ordered_changeset"],
+                component_registry,
+            )
+
+        # Check role_def permissions were normalized
+        role_art = [a for a in result["generated_artifacts"] if a["artifact_type"] == "role_def"][0]
+        role_spec = json.loads(role_art["code"])
+        scopes = {p["action"]: p["scope"] for p in role_spec["permissions"]}
+        assert scopes["write"] == "assigned_org_only"
+        assert scopes["delete"] == "assigned_org_only"
+        assert scopes["read"] == "tenant_wide"
+
+        # Check empty migration was normalized to SELECT 1;
+        mig_art = [a for a in result["generated_artifacts"] if a["artifact_type"] == "migration"][0]
+        assert mig_art["code"] == "SELECT 1;"
+
+    def test_normalize_artifacts_cleans_ui_components_and_bindings(
+        self, ordered_changeset_sample, component_registry
+    ):
+        import json
+        raw_artifacts = {
+            "tenant_id": "college_b",
+            "generated_artifacts": [
+                {
+                    "step": 6,
+                    "artifact_type": "ui",  # synonym
+                    "code": json.dumps({
+                        "component_type": "Table",  # synonym for DataTable
+                        "view": "parking_dashboard",
+                        "bindings": ["college_b_ext.parking_lots.name[]"],  # needs cleanup
+                        "props": {"title": "Parking Lots"},
+                    }),
+                    "target_scope": "tenant_extension",
+                },
+                {
+                    "step": 5,
+                    "artifact_type": "override",  # synonym
+                    "code": "function calc(x) { return x * 2; }",
+                    "target_scope": "tenant_extension",
+                },
+            ],
+            "errors": [],
+        }
+        with patch("agents.compiler.agent.call_llm", return_value=raw_artifacts):
+            from agents.compiler.agent import run
+            result = run(
+                "college_b",
+                ordered_changeset_sample["ordered_changeset"],
+                component_registry,
+            )
+
+        artifacts = result["generated_artifacts"]
+        ui_art = [a for a in artifacts if a["step"] == 6][0]
+        assert ui_art["artifact_type"] == "ui_component"
+        ui_spec = json.loads(ui_art["code"])
+        assert ui_spec["component_type"] == "DataTable"
+        assert ui_spec["bindings"] == ["parking_lots.name"]
+
+        fn_art = [a for a in artifacts if a["step"] == 5][0]
+        assert fn_art["artifact_type"] == "override_function"
+        assert "college_b" in fn_art["code"]

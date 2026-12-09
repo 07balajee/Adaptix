@@ -91,6 +91,11 @@ def validation_report_sample():
 
 
 @pytest.fixture(scope="session")
+def conflict_resolver_sample():
+    return load_fixture("conflict_resolver.sample.json")
+
+
+@pytest.fixture(scope="session")
 def component_registry():
     path = _REPO / "registries" / "component_registry.json"
     with open(path, encoding="utf-8") as f:

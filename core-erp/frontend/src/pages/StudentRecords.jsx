@@ -1,7 +1,9 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 import { api } from "../lib/api.js";
 import DataTable from "../components/DataTable.jsx";
+import StatCard from "../components/StatCard.jsx";
+import { IconStudents } from "../components/icons.jsx";
 
 function ProfileCard({ user }) {
   const p = user.profile || {};
@@ -38,6 +40,67 @@ function ProfileCard({ user }) {
   );
 }
 
+function StudentDirectory({ students }) {
+  const [q, setQ] = useState("");
+  const [dept, setDept] = useState("all");
+
+  const departments = useMemo(() => Array.from(new Set(students.map((s) => s.department))).sort(), [students]);
+  const byDept = useMemo(() => {
+    const m = {};
+    for (const s of students) m[s.department] = (m[s.department] || 0) + 1;
+    return Object.entries(m).sort((a, b) => b[1] - a[1]);
+  }, [students]);
+  const currentYear = new Date().getFullYear();
+  const newIntake = students.filter((s) => s.enrollment_year >= currentYear - 1).length;
+
+  const filtered = students.filter((s) => {
+    if (dept !== "all" && s.department !== dept) return false;
+    if (!q) return true;
+    const needle = q.toLowerCase();
+    return s.full_name.toLowerCase().includes(needle) || s.roll_number.toLowerCase().includes(needle) || s.email.toLowerCase().includes(needle);
+  });
+
+  return (
+    <>
+      <div className="stat-grid">
+        <StatCard tone="indigo" icon={IconStudents} label="Total students" value={students.length} />
+        <StatCard tone="sapphire" icon={IconStudents} label="Departments" value={departments.length} />
+        <StatCard tone="emerald" icon={IconStudents} label="Largest department" value={byDept[0] ? 1 : 0} format={() => (byDept[0] ? `${byDept[0][0]} (${byDept[0][1]})` : "—")} />
+        <StatCard tone="gold" icon={IconStudents} label="Joined last 2 years" value={newIntake} />
+      </div>
+
+      <div className="panel">
+        <div className="panel-title-row"><h3>All students</h3><span className="panel-count">{filtered.length} of {students.length}</span></div>
+        <div className="inline-form">
+          <div className="field" style={{ flex: 1 }}>
+            <label>Search</label>
+            <input placeholder="Search by name, roll number, or email…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <div className="field">
+            <label>Department</label>
+            <select value={dept} onChange={(e) => setDept(e.target.value)}>
+              <option value="all">All departments</option>
+              {departments.map((d) => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </div>
+        </div>
+        <DataTable
+          columns={[
+            { key: "roll_number", header: "Roll No." },
+            { key: "full_name", header: "Name" },
+            { key: "department", header: "Department" },
+            { key: "enrollment_year", header: "Year" },
+            { key: "phone", header: "Phone", render: (r) => r.phone || "—" },
+            { key: "email", header: "Email" },
+          ]}
+          rows={filtered}
+          emptyText="No students match your search."
+        />
+      </div>
+    </>
+  );
+}
+
 export default function StudentRecords() {
   const { user } = useAuth();
   const [tab, setTab] = useState("profile");
@@ -67,25 +130,7 @@ export default function StudentRecords() {
 
       {tab === "profile" && <ProfileCard user={user} />}
 
-      {tab === "directory" && (
-        <div className="panel">
-          <h3>All students</h3>
-          {!students && <div className="spinner" />}
-          {students && (
-            <DataTable
-              columns={[
-                { key: "roll_number", header: "Roll No." },
-                { key: "full_name", header: "Name" },
-                { key: "department", header: "Department" },
-                { key: "enrollment_year", header: "Year" },
-                { key: "email", header: "Email" },
-              ]}
-              rows={students}
-              emptyText="No students found."
-            />
-          )}
-        </div>
-      )}
+      {tab === "directory" && (!students ? <div className="panel"><div className="spinner" /></div> : <StudentDirectory students={students} />)}
     </div>
   );
 }

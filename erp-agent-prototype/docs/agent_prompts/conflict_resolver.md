@@ -3,7 +3,7 @@
 Owner: Person A
 Schema: `docs/schemas/conflict_resolver.schema.json`
 Sample input: `fixtures/ordered_changeset.sample.json` (as `conflicting_changeset`)
-Sample output: none yet — new agent
+Sample output: `fixtures/conflict_resolver.sample.json`
 
 Prepend `docs/master_prompt.md` to this before use.
 
@@ -49,7 +49,10 @@ YOUR JOB:
 
 RULES:
 - Never silently drop a conflict — every conflict in conflicts_found must be
-  addressed in resolution_notes, whether resolved or not.
+  addressed in resolution_notes, whether resolved or not. resolution_notes
+  is always a SINGLE STRING, never an array — if there are several
+  conflicts to address, write one paragraph covering all of them, don't
+  return one list item per conflict.
 - If you resolve a conflict by renaming or narrowing something, keep the
   requester's original intent recognizable in the naming decisions.
 - Same safety rules as every other agent apply: never touch core, never

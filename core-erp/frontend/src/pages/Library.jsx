@@ -3,10 +3,15 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { api } from "../lib/api.js";
 import DataTable from "../components/DataTable.jsx";
 import Badge from "../components/Badge.jsx";
+import StatCard from "../components/StatCard.jsx";
+import { IconLibrary } from "../components/icons.jsx";
 
 function CatalogTab() {
   const [q, setQ] = useState("");
   const [books, setBooks] = useState(null);
+  const [allBooks, setAllBooks] = useState(null);
+
+  useEffect(() => { api("/library/books").then(setAllBooks); }, []);
 
   useEffect(() => {
     const handle = setTimeout(() => {
@@ -15,36 +20,52 @@ function CatalogTab() {
     return () => clearTimeout(handle);
   }, [q]);
 
+  const totalCopies = (allBooks || []).reduce((s, b) => s + Number(b.total_copies), 0);
+  const available = (allBooks || []).reduce((s, b) => s + Number(b.available_copies), 0);
+  const checkedOut = totalCopies - available;
+  const categories = new Set((allBooks || []).map((b) => b.category)).size;
+
   return (
-    <div className="panel">
-      <h3>Book catalog</h3>
-      <div className="inline-form">
-        <div className="field" style={{ flex: 1 }}>
-          <label>Search</label>
-          <input placeholder="Search by title, author, or category…" value={q} onChange={(e) => setQ(e.target.value)} />
-        </div>
+    <>
+      <div className="stat-grid">
+        <StatCard tone="violet" icon={IconLibrary} label="Distinct titles" value={allBooks ? allBooks.length : 0} />
+        <StatCard tone="sapphire" icon={IconLibrary} label="Total copies" value={totalCopies} />
+        <StatCard tone="emerald" icon={IconLibrary} label="Available now" value={available} />
+        <StatCard tone={checkedOut > 0 ? "gold" : "indigo"} icon={IconLibrary} label="Checked out" value={checkedOut} />
       </div>
-      {!books && <div className="spinner" />}
-      {books && (
-        <DataTable
-          columns={[
-            { key: "title", header: "Title" },
-            { key: "author", header: "Author" },
-            { key: "category", header: "Category" },
-            {
-              key: "available_copies", header: "Availability",
-              render: (b) => (
-                <Badge tone={b.available_copies > 0 ? "success" : "danger"}>
-                  {b.available_copies} / {b.total_copies} available
-                </Badge>
-              ),
-            },
-          ]}
-          rows={books}
-          emptyText="No books match your search."
-        />
-      )}
-    </div>
+      <div className="panel">
+        <div className="panel-title-row"><h3>Book catalog</h3><span className="panel-count">{categories} categories</span></div>
+        <div className="inline-form">
+          <div className="field" style={{ flex: 1 }}>
+            <label>Search</label>
+            <input placeholder="Search by title, author, or category…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+        </div>
+        {!books && <div className="spinner" />}
+        {books && (
+          <DataTable
+            columns={[
+              { key: "title", header: "Title" },
+              { key: "author", header: "Author" },
+              { key: "category", header: "Category" },
+              {
+                key: "available_copies", header: "Availability",
+                render: (b) => (
+                  <div style={{ minWidth: 120 }}>
+                    <Badge tone={b.available_copies > 0 ? "success" : "danger"}>
+                      {b.available_copies} / {b.total_copies} available
+                    </Badge>
+                    <div className="progress-bar" style={{ marginTop: 6 }}><span style={{ width: `${(b.available_copies / b.total_copies) * 100}%` }} /></div>
+                  </div>
+                ),
+              },
+            ]}
+            rows={books}
+            emptyText="No books match your search."
+          />
+        )}
+      </div>
+    </>
   );
 }
 
@@ -52,11 +73,22 @@ function StudentIssuesTab() {
   const [issues, setIssues] = useState(null);
   useEffect(() => { api("/library/me").then(setIssues); }, []);
 
+  if (!issues) return <div className="panel"><h3>My issued books</h3><div className="spinner" /></div>;
+
+  const active = issues.filter((r) => !r.returned_at);
+  const overdue = active.filter((r) => new Date(r.due_at) < new Date());
+  const returned = issues.filter((r) => r.returned_at);
+
   return (
-    <div className="panel">
-      <h3>My issued books</h3>
-      {!issues && <div className="spinner" />}
-      {issues && (
+    <>
+      <div className="stat-grid">
+        <StatCard tone="violet" icon={IconLibrary} label="Currently borrowed" value={active.length} />
+        <StatCard tone={overdue.length > 0 ? "ruby" : "emerald"} icon={IconLibrary} label="Overdue" value={overdue.length} />
+        <StatCard tone="sapphire" icon={IconLibrary} label="Returned all-time" value={returned.length} />
+        <StatCard tone="gold" icon={IconLibrary} label="Total borrowed" value={issues.length} />
+      </div>
+      <div className="panel">
+        <h3>My issued books</h3>
         <DataTable
           columns={[
             { key: "title", header: "Title" },
@@ -74,8 +106,8 @@ function StudentIssuesTab() {
           rows={issues}
           emptyText="You haven't borrowed any books yet."
         />
-      )}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -130,8 +162,23 @@ function FacultyIssueReturnTab() {
     }
   }
 
+  const overdueCount = (issues || []).filter((r) => new Date(r.due_at) < new Date()).length;
+  const dueSoonCount = (issues || []).filter((r) => {
+    const days = Math.ceil((new Date(r.due_at) - new Date()) / (1000 * 60 * 60 * 24));
+    return days >= 0 && days <= 3;
+  }).length;
+  const uniqueBorrowers = new Set((issues || []).map((r) => r.roll_number)).size;
+
   return (
     <>
+      {issues && (
+        <div className="stat-grid">
+          <StatCard tone="violet" icon={IconLibrary} label="Active issues" value={issues.length} />
+          <StatCard tone={overdueCount > 0 ? "ruby" : "emerald"} icon={IconLibrary} label="Overdue" value={overdueCount} />
+          <StatCard tone="gold" icon={IconLibrary} label="Due within 3 days" value={dueSoonCount} />
+          <StatCard tone="sapphire" icon={IconLibrary} label="Students borrowing" value={uniqueBorrowers} />
+        </div>
+      )}
       <div className="panel">
         <h3>Issue a book</h3>
         <div className="inline-form">
@@ -157,7 +204,7 @@ function FacultyIssueReturnTab() {
       </div>
 
       <div className="panel">
-        <h3>Active issues</h3>
+        <div className="panel-title-row"><h3>Active issues</h3>{issues && <span className="panel-count">{issues.length}</span>}</div>
         {!issues && <div className="spinner" />}
         {issues && (
           <DataTable

@@ -63,6 +63,92 @@ class TestContextSampleFixture:
 
 
 # ---------------------------------------------------------------------------
+# DB-backed: tenant extension schema stored in the real promote.py shape
+# ---------------------------------------------------------------------------
+
+_EXT_TENANT_ID = "_test_context_ext_tenant"
+
+
+class TestTenantExtensionsRealShape:
+    """
+    Regression coverage for the bug that crashed the Context Agent live:
+    promote.py stores schema_spec as {"schema": ..., "tables": [{"name":
+    ..., "columns": [<raw information_schema.columns rows>]}]} — a dict
+    wrapping the table list with raw column dicts — while
+    _get_tenant_extensions() used to hand that whole dict back as "tables"
+    directly. Seeds a throwaway tenant with exactly that shape (not a
+    hand-simplified one) so this only passes if the real storage format
+    round-trips correctly.
+    """
+
+    @pytest.fixture
+    def promoted_tenant_with_real_shape(self):
+        import json
+        from agents.shared.db import get_conn
+
+        schema_spec = {
+            "schema": f"{_EXT_TENANT_ID}_ext",
+            "tables": [{
+                "name": "fee_waiver_requests",
+                "columns": [
+                    {"column_name": "id", "data_type": "uuid", "is_nullable": "NO"},
+                    {"column_name": "student_id", "data_type": "uuid", "is_nullable": "NO"},
+                    {"column_name": "approved_at", "data_type": "timestamp without time zone", "is_nullable": "YES"},
+                ],
+            }],
+        }
+
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO tenants (id, name) VALUES (%s, %s) ON CONFLICT (id) DO NOTHING",
+                    (_EXT_TENANT_ID, "Context Ext Test Tenant"),
+                )
+                cur.execute(
+                    "INSERT INTO tenant_extension_schema_versions (tenant_id, version, schema_spec, status) "
+                    "VALUES (%s, 1, %s::jsonb, 'live')",
+                    (_EXT_TENANT_ID, json.dumps(schema_spec)),
+                )
+
+        yield _EXT_TENANT_ID
+
+        with get_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM tenant_extension_schema_versions WHERE tenant_id = %s", (_EXT_TENANT_ID,))
+                cur.execute("DELETE FROM tenants WHERE id = %s", (_EXT_TENANT_ID,))
+
+    @requires_db
+    def test_tenant_extensions_do_not_crash(self, promoted_tenant_with_real_shape):
+        from agents.context.agent import run
+        result = run(promoted_tenant_with_real_shape, "new_module")
+        errors = validate_output(result, "context")
+        assert errors == [], "\n".join(errors)
+
+    @requires_db
+    def test_tenant_extension_fields_have_correct_shape(self, promoted_tenant_with_real_shape):
+        from agents.context.agent import run
+        result = run(promoted_tenant_with_real_shape, "new_module")
+        tables = result["tenant_extensions"]["tables"]
+        assert len(tables) == 1
+        table = tables[0]
+        assert table["name"] == "fee_waiver_requests"
+        assert table["scope"] == "tenant_extension"
+        fields_by_name = {f["name"]: f for f in table["fields"]}
+        assert fields_by_name["id"] == {"name": "id", "type": "uuid_ref", "nullable": False}
+        assert fields_by_name["approved_at"]["nullable"] is True
+        assert fields_by_name["approved_at"]["type"] == "timestamp"
+
+    @requires_db
+    def test_scoped_request_against_tenant_extension_table(self, promoted_tenant_with_real_shape):
+        """The exact crash this fixes only happened via scope_report's
+        `core_tables + tenant_tables` concatenation, so exercise that path."""
+        from agents.context.agent import run
+        result = run(promoted_tenant_with_real_shape, "new_module", "add a field to fee waiver requests")
+        errors = validate_output(result, "context")
+        assert errors == [], "\n".join(errors)
+
+
+# ---------------------------------------------------------------------------
 # Individual + Consolidated: DB-backed tests (skipped if no DB)
 # ---------------------------------------------------------------------------
 

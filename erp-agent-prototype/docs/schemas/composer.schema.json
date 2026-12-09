@@ -1,11 +1,13 @@
 {
+  "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "composer",
   "input": {
     "type": "object",
     "required": ["tenant_id", "change_plan", "context_report", "prior_changesets_for_tenant"],
+    "additionalProperties": false,
     "properties": {
-      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
-      "change_plan": { "$ref": "planner#/output" },
+      "tenant_id":      { "$ref": "shared_defs#/definitions/TenantId" },
+      "change_plan":    { "$ref": "planner#/output" },
       "context_report": { "$ref": "context#/output" },
       "prior_changesets_for_tenant": {
         "type": "array",
@@ -17,34 +19,29 @@
   "output": {
     "type": "object",
     "required": ["tenant_id", "ordered_changeset", "conflicts_found", "escalations"],
+    "additionalProperties": false,
     "properties": {
       "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
       "ordered_changeset": {
         "type": "array",
-        "items": {
-          "type": "object",
-          "required": ["step", "type", "depends_on_steps", "detail", "risk_level"],
-          "properties": {
-            "step": { "type": "integer", "minimum": 1 },
-            "type": { "type": "string", "enum": ["schema", "relation", "permission", "logic_override", "ui"] },
-            "depends_on_steps": { "type": "array", "items": { "type": "integer" } },
-            "detail": { "type": "object", "description": "carried-over spec for this step, e.g. a TableDef, RoleDef, or UIComponentInstance" },
-            "risk_level": { "$ref": "shared_defs#/definitions/RiskLevel" },
-            "risk_reason": { "type": "string", "description": "required if risk_level is medium or high" }
-          }
-        }
+        "items": { "$ref": "shared_defs#/definitions/ChangesetStep" }
       },
       "conflicts_found": {
         "type": "array",
         "items": {
           "type": "object",
+          "required": ["description", "resolution"],
+          "additionalProperties": false,
           "properties": {
-            "description": { "type": "string" },
-            "resolution": { "type": "string" }
+            "description": { "type": "string", "minLength": 1 },
+            "resolution":  { "type": "string", "minLength": 1 }
           }
         }
       },
-      "escalations": { "type": "array", "items": { "$ref": "shared_defs#/definitions/Escalation" } }
+      "escalations": {
+        "type": "array",
+        "items": { "$ref": "shared_defs#/definitions/Escalation" }
+      }
     }
   }
 }

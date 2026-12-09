@@ -39,7 +39,7 @@ def _apply_role_defs(cur, tenant_id: str, artifacts: list[dict]) -> list[dict]:
         if artifact.get("artifact_type") != "role_def":
             continue
         role_def = _parse_json_code(artifact)
-        role_name = role_def.get("role")
+        role_name = role_def.get("role") or role_def.get("name")
         if not role_name:
             continue
 
@@ -62,6 +62,13 @@ def _apply_role_defs(cur, tenant_id: str, artifacts: list[dict]) -> list[dict]:
         # hand instead of relying on ON CONFLICT (there's nothing for it to
         # key off of).
         for perm in role_def.get("permissions", []):
+            if not isinstance(perm, dict):
+                continue
+            resource = perm.get("resource")
+            action = perm.get("action", "read")
+            scope = perm.get("scope", "own_records_only")
+            if not resource:
+                continue
             cur.execute(
                 """
                 INSERT INTO role_permissions (role_id, resource, action, scope)
@@ -72,8 +79,8 @@ def _apply_role_defs(cur, tenant_id: str, artifacts: list[dict]) -> list[dict]:
                 )
                 """,
                 (
-                    role_id, perm["resource"], perm["action"], perm["scope"],
-                    role_id, perm["resource"], perm["action"], perm["scope"],
+                    role_id, resource, action, scope,
+                    role_id, resource, action, scope,
                 ),
             )
         applied.append({"role": role_name, "permissions": role_def.get("permissions", [])})
@@ -91,7 +98,7 @@ def _apply_override_functions(cur, artifacts: list[dict], tenant_id: str, step_d
         if artifact.get("artifact_type") != "override_function":
             continue
         detail = step_details.get(artifact.get("step"), {}).get("detail", {})
-        function_name = detail.get("target")
+        function_name = detail.get("target") or detail.get("function") or detail.get("name")
         if not function_name:
             continue
         cur.execute(
@@ -108,15 +115,18 @@ def _apply_override_functions(cur, artifacts: list[dict], tenant_id: str, step_d
 
 def _merge_ui_spec(existing_spec: dict, artifacts: list[dict]) -> dict:
     spec = json.loads(json.dumps(existing_spec)) if existing_spec else {"views": []}
-    views_by_name = {v["name"]: v for v in spec.setdefault("views", [])}
+    if not isinstance(spec, dict):
+        spec = {"views": []}
+    views_by_name = {v["name"]: v for v in spec.setdefault("views", []) if isinstance(v, dict) and "name" in v}
 
     for artifact in artifacts:
         if artifact.get("artifact_type") != "ui_component":
             continue
         component = _parse_json_code(artifact)
-        view_name = component.pop("view", None)
-        if not view_name:
+        if not isinstance(component, dict):
             continue
+        view_name = component.pop("view", None) or "main"
+        component.setdefault("bindings", [])
         view = views_by_name.get(view_name)
         if view is None:
             view = {"name": view_name, "components": []}
@@ -187,6 +197,42 @@ def promote_changeset(
             ui_spec_version = _bump_version(cur, "tenant_ui_spec_versions", "ui_spec", tenant_id, merged_ui_spec)
 
             tables = list_tables(conn, schema=schema)
+            # Ensure tenant faculty/staff and student roles have appropriate access
+            for t in tables:
+                cols = list_columns(conn, schema, t)
+                col_names = [c.get("column_name") or c.get("name") for c in cols if isinstance(c, dict)]
+
+                # Ensure tenant faculty/staff role has read access to newly promoted extension tables
+                cur.execute(
+                    """
+                    INSERT INTO role_permissions (role_id, resource, action, scope)
+                    SELECT r.id, %s, 'read', 'tenant_wide'
+                    FROM roles r
+                    WHERE r.tenant_id = %s AND r.name = 'faculty'
+                      AND NOT EXISTS (
+                        SELECT 1 FROM role_permissions rp
+                        WHERE rp.role_id = r.id AND rp.resource = %s AND rp.action = 'read'
+                      )
+                    """,
+                    (t, tenant_id, t),
+                )
+
+                # If table is student-scoped, grant student read access to their own records
+                if "student_id" in col_names:
+                    cur.execute(
+                        """
+                        INSERT INTO role_permissions (role_id, resource, action, scope)
+                        SELECT r.id, %s, 'read', 'own_records_only'
+                        FROM roles r
+                        WHERE r.tenant_id = %s AND r.name = 'student'
+                          AND NOT EXISTS (
+                            SELECT 1 FROM role_permissions rp
+                            WHERE rp.role_id = r.id AND rp.resource = %s AND rp.action = 'read'
+                          )
+                        """,
+                        (t, tenant_id, t),
+                    )
+
             schema_spec = {
                 "schema": schema,
                 "tables": [{"name": t, "columns": list_columns(conn, schema, t)} for t in tables],

@@ -27,7 +27,16 @@ def apply_migrations(tenant_id: str, artifacts: list[dict]) -> str:
 
     Returns a preview reference string (e.g. 'sandbox://college_b/draft').
     """
+    schema = _tenant_schema(tenant_id)
     with get_sandbox_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
+            for a in artifacts:
+                if a.get("artifact_type") == "migration":
+                    code = a.get("code", "")
+                    for match in re.finditer(r'CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:["\w]+\.)?["\']?(\w+)["\']?', code, re.IGNORECASE):
+                        tbl = match.group(1)
+                        cur.execute(f'DROP TABLE IF EXISTS "{schema}"."{tbl}" CASCADE')
         apply_migration_artifacts(conn, tenant_id, artifacts)
 
     return f"sandbox://{tenant_id}/draft"

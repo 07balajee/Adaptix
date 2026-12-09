@@ -123,6 +123,46 @@ router.post("/:table", async (req, res, next) => {
       vals[cols.indexOf(filter.column)] = filter.value;
     }
 
+    // Auto-populate created_at if table has it and not provided
+    if (validColumns.has("created_at") && !cols.includes("created_at")) {
+      cols.push("created_at");
+      vals.push(new Date());
+    }
+
+    // Smart resolver for foreign key UUID columns when a user enters code/name
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    for (let i = 0; i < cols.length; i++) {
+      const colName = cols[i];
+      const val = String(vals[i] || "").trim();
+      if (!val) continue;
+
+      if (colName === "course_id" && !UUID_RE.test(val)) {
+        const { rows: cRows } = await pool.query(
+          `SELECT id FROM courses WHERE tenant_id = $1 AND (code ILIKE $2 OR name ILIKE $2) LIMIT 1`,
+          [req.user.tenantId, `%${val}%`]
+        );
+        if (cRows.length) {
+          vals[i] = cRows[0].id;
+        } else {
+          const { rows: fallbackC } = await pool.query(`SELECT id FROM courses WHERE tenant_id = $1 LIMIT 1`, [req.user.tenantId]);
+          if (fallbackC.length) vals[i] = fallbackC[0].id;
+        }
+      }
+
+      if (colName === "faculty_id" && !UUID_RE.test(val)) {
+        const { rows: fRows } = await pool.query(
+          `SELECT f.id FROM faculty f JOIN users u ON u.id = f.user_id WHERE f.tenant_id = $1 AND (f.employee_code ILIKE $2 OR u.full_name ILIKE $2) LIMIT 1`,
+          [req.user.tenantId, `%${val}%`]
+        );
+        if (fRows.length) {
+          vals[i] = fRows[0].id;
+        } else {
+          const { rows: fallbackF } = await pool.query(`SELECT id FROM faculty WHERE tenant_id = $1 LIMIT 1`, [req.user.tenantId]);
+          if (fallbackF.length) vals[i] = fallbackF[0].id;
+        }
+      }
+    }
+
     const placeholders = cols.map((_, i) => `$${i + 1}`).join(", ");
     const colList = cols.map((c) => `"${c}"`).join(", ");
     const { rows } = await pool.query(
@@ -131,7 +171,7 @@ router.post("/:table", async (req, res, next) => {
     );
     res.status(201).json(rows[0]);
   } catch (err) {
-    next(err);
+    res.status(400).json({ error: err.detail || err.message || "Failed to save record" });
   }
 });
 

@@ -1,20 +1,30 @@
 {
+  "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "compiler",
   "input": {
     "type": "object",
     "required": ["tenant_id", "ordered_changeset", "component_registry"],
+    "additionalProperties": false,
     "properties": {
       "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
-      "ordered_changeset": { "$ref": "composer#/output/properties/ordered_changeset" },
+      "ordered_changeset": {
+        "type": "array",
+        "description": "The ordered_changeset array from composer output",
+        "items": { "$ref": "shared_defs#/definitions/ChangesetStep" }
+      },
       "component_registry": {
         "type": "array",
         "items": {
           "type": "object",
           "required": ["component_type", "required_props", "allowed_bindings_shape"],
+          "additionalProperties": false,
           "properties": {
-            "component_type": { "type": "string" },
-            "required_props": { "type": "array", "items": { "type": "string" } },
-            "allowed_bindings_shape": { "type": "string", "description": "e.g. 'table.field[]' " }
+            "component_type":          { "type": "string", "minLength": 1 },
+            "required_props":          { "type": "array", "items": { "type": "string" } },
+            "allowed_bindings_shape":  {
+              "type": "string",
+              "description": "e.g. 'table.field[]'"
+            }
           }
         }
       }
@@ -23,28 +33,22 @@
   "output": {
     "type": "object",
     "required": ["tenant_id", "generated_artifacts", "errors"],
+    "additionalProperties": false,
     "properties": {
       "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
       "generated_artifacts": {
         "type": "array",
-        "items": {
-          "type": "object",
-          "required": ["step", "artifact_type", "code", "target_scope"],
-          "properties": {
-            "step": { "type": "integer" },
-            "artifact_type": { "type": "string", "enum": ["migration", "override_function", "role_def", "ui_component"] },
-            "code": { "type": "string" },
-            "target_scope": { "type": "string", "const": "tenant_extension", "description": "must NEVER be 'core'" }
-          }
-        }
+        "items": { "$ref": "shared_defs#/definitions/GeneratedArtifact" }
       },
       "errors": {
         "type": "array",
         "items": {
           "type": "object",
+          "required": ["step", "reason"],
+          "additionalProperties": false,
           "properties": {
-            "step": { "type": "integer" },
-            "reason": { "type": "string" }
+            "step":   { "type": "integer", "minimum": 1 },
+            "reason": { "type": "string", "minLength": 1 }
           }
         }
       }

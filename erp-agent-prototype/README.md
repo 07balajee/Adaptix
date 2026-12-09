@@ -84,7 +84,7 @@ Then open http://127.0.0.1:8000. The status chips at the top show whether
 
 ## Getting started
 
-1. `cp .env.example .env` and fill in your API key.
+1. `cp .env.example .env` and fill in your API key.s
 2. Read `docs/master_prompt.md`, then your agent's file under
    `docs/agent_prompts/`.
 3. Look at the matching sample(s) in `fixtures/` to see real input/output.

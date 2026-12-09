@@ -1,17 +1,21 @@
 {
+  "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "orchestrator",
   "input": {
     "type": "object",
     "required": ["tenant_id", "raw_request"],
+    "additionalProperties": false,
     "properties": {
       "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
-      "raw_request": { "type": "string" },
+      "raw_request": { "type": "string", "minLength": 1 },
       "conversation_history": {
         "type": "array",
         "items": {
           "type": "object",
+          "required": ["role", "content"],
+          "additionalProperties": false,
           "properties": {
-            "role": { "type": "string", "enum": ["user", "agent"] },
+            "role":    { "type": "string", "enum": ["user", "agent"] },
             "content": { "type": "string" }
           }
         }
@@ -21,7 +25,7 @@
         "description": "populated on a later turn once downstream agents finish",
         "properties": {
           "validator_report": { "$ref": "validator#/output" },
-          "escalation": { "$ref": "shared_defs#/definitions/Escalation" }
+          "escalation":       { "$ref": "shared_defs#/definitions/Escalation" }
         }
       }
     }
@@ -29,11 +33,15 @@
   "output": {
     "type": "object",
     "required": ["tenant_id", "request_type", "raw_request", "user_facing_summary"],
+    "additionalProperties": false,
     "properties": {
-      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
-      "request_type": { "type": "string", "enum": ["field_or_view_change", "new_module", "unclear"] },
-      "raw_request": { "type": "string" },
-      "user_facing_summary": { "type": "string" },
+      "tenant_id":          { "$ref": "shared_defs#/definitions/TenantId" },
+      "request_type": {
+        "type": "string",
+        "enum": ["field_or_view_change", "new_module", "unclear"]
+      },
+      "raw_request":         { "type": "string", "minLength": 1 },
+      "user_facing_summary": { "type": "string", "minLength": 1 },
       "clarifying_question": {
         "type": ["string", "null"],
         "description": "set only if request_type == 'unclear'; if set, pipeline halts here"

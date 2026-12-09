@@ -1,40 +1,70 @@
 {
+  "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "validator",
   "input": {
     "type": "object",
     "required": ["tenant_id", "generated_artifacts"],
+    "additionalProperties": false,
     "properties": {
       "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
-      "generated_artifacts": { "$ref": "compiler#/output/properties/generated_artifacts" }
+      "generated_artifacts": {
+        "type": "array",
+        "description": "The generated_artifacts array from compiler output",
+        "items": { "$ref": "shared_defs#/definitions/GeneratedArtifact" }
+      }
     }
   },
   "output": {
     "type": "object",
     "required": ["tenant_id", "checks", "overall_result"],
+    "additionalProperties": false,
     "properties": {
       "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
       "checks": {
         "type": "array",
+        "minItems": 1,
         "items": {
           "type": "object",
           "required": ["name", "passed", "detail"],
+          "additionalProperties": false,
           "properties": {
             "name": {
               "type": "string",
-              "enum": ["no_core_writes", "no_cross_tenant_access", "permission_scope_test",
-                        "component_mount_test", "binding_resolution_test", "logic_output_test"]
+              "enum": [
+                "no_core_writes",
+                "no_cross_tenant_access",
+                "no_core_table_shadowing",
+                "permission_scope_test",
+                "component_mount_test",
+                "binding_resolution_test",
+                "logic_output_test",
+                "sandbox_migration_test"
+              ]
             },
             "passed": { "type": "boolean" },
-            "detail": { "type": "string" }
+            "detail": { "type": "string", "minLength": 1 }
           }
         }
       },
       "preview_url_or_ref": { "type": "string" },
-      "overall_result": { "type": "string", "enum": ["pass", "fail"] },
+      "overall_result": {
+        "type": "string",
+        "enum": ["pass", "fail"]
+      },
       "blocking_issues": {
         "type": "array",
         "items": { "type": "string" },
         "description": "required (non-empty) if overall_result == 'fail'"
+      }
+    },
+    "if": {
+      "properties": { "overall_result": { "const": "fail" } },
+      "required": ["overall_result"]
+    },
+    "then": {
+      "required": ["blocking_issues"],
+      "properties": {
+        "blocking_issues": { "minItems": 1 }
       }
     }
   }

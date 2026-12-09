@@ -113,6 +113,90 @@ class TestPlannerMockLLM:
 
         assert result["tenant_id"] == "college_b"
 
+    def test_approve_action_synonym_is_normalized_to_verify(self, context_report_sample):
+        """Regression test: seen live on a real Groq call — the model used
+        action 'approve' for an approval-workflow permission instead of the
+        schema's 'verify', failing schema validation before this fix."""
+        plan = _make_valid_change_plan()
+        plan["role_changes"] = [{
+            "name": "registrar",
+            "is_new": False,
+            "permissions": [
+                {"resource": "students", "action": "read", "scope": "tenant_wide"},
+                {"resource": "fee_waiver_requests", "action": "APPROVE", "scope": "tenant_wide"},
+            ],
+        }]
+
+        with patch("agents.planner.agent.call_llm", return_value=plan):
+            from agents.planner.agent import run
+            result = run("college_b", "add a fee-waiver approval workflow", context_report_sample)
+
+        errors = validate_output(result, "planner")
+        assert errors == [], "\n".join(errors)
+        actions = {p["action"] for p in result["role_changes"][0]["permissions"]}
+        assert actions == {"read", "verify"}
+
+    def test_tenant_wide_write_is_normalized_to_assigned_org_only(self, context_report_sample):
+        plan = _make_valid_change_plan()
+        plan["role_changes"] = [{
+            "name": "parking_manager",
+            "is_new": True,
+            "permissions": [
+                {"resource": "parking_lots", "action": "write", "scope": "tenant_wide"},
+                {"resource": "parking_lots", "action": "delete", "scope": "tenant_wide"},
+                {"resource": "parking_lots", "action": "read", "scope": "tenant_wide"},
+            ],
+        }]
+
+        with patch("agents.planner.agent.call_llm", return_value=plan):
+            from agents.planner.agent import run
+            result = run("college_b", "Add parking Lot registry Module", context_report_sample)
+
+        errors = validate_output(result, "planner")
+        assert errors == [], "\n".join(errors)
+        scopes = {p["action"]: p["scope"] for p in result["role_changes"][0]["permissions"]}
+        assert scopes["write"] == "assigned_org_only"
+        assert scopes["delete"] == "assigned_org_only"
+        assert scopes["read"] == "tenant_wide"
+
+    def test_planner_normalizes_sql_types_and_synonyms(self, context_report_sample):
+        plan = _make_valid_change_plan()
+        plan["new_entities"] = [{
+            "name": "parking_lots",
+            "scope": "tenant_extension",
+            "fields": [
+                {"name": "id", "type": "uuid", "nullable": False},
+                {"name": "name", "type": "varchar"},
+                {"name": "capacity", "type": "integer"},
+            ],
+        }]
+        plan["new_relations"] = [{
+            "from_table": "parking_spots", "from_field": "lot_id",
+            "to_table": "parking_lots", "to_field": "id",
+            "type": "many-to-one",
+        }]
+        plan["ui_changes"] = [{
+            "view": "parking_dashboard",
+            "action": "create_widget",
+            "component_description": "Parking Lots widget",
+            "bindings": ["parking_lots.name"],
+        }]
+
+        with patch("agents.planner.agent.call_llm", return_value=plan):
+            from agents.planner.agent import run
+            result = run("college_b", "Add parking module", context_report_sample)
+
+        errors = validate_output(result, "planner")
+        assert errors == [], "\n".join(errors)
+
+        field_types = {f["name"]: f["type"] for f in result["new_entities"][0]["fields"]}
+        assert field_types["id"] == "uuid_ref"
+        assert field_types["name"] == "string"
+        assert field_types["capacity"] == "int"
+
+        assert result["new_relations"][0]["type"] == "many_to_one"
+        assert result["ui_changes"][0]["action"] == "add_widget"
+
     def test_planner_escalation_when_open_questions(self, context_report_sample):
         """If open_questions is non-empty, pipeline should stop (Orchestrator checks this)."""
         ambiguous_plan = _make_valid_change_plan()

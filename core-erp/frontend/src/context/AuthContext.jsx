@@ -12,8 +12,8 @@ export function AuthProvider({ children }) {
   });
   const [ready, setReady] = useState(true);
 
-  const login = useCallback(async (tenantId, email, password) => {
-    const data = await api("/auth/login", { method: "POST", body: { tenantId, email, password } });
+  const login = useCallback(async (email, password) => {
+    const data = await api("/auth/login", { method: "POST", body: { email, password } });
     setToken(data.token);
     localStorage.setItem(USER_KEY, JSON.stringify(data.user));
     setUser(data.user);

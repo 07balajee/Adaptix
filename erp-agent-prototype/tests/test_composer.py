@@ -103,3 +103,39 @@ class TestComposerConsolidated:
             result = run("college_b", change_plan_sample, context_report_sample)
         errors = validate_output(result, "composer")
         assert errors == [], f"Consolidated Phase 1–4 failed:\n" + "\n".join(errors)
+
+    def test_composer_normalizes_step_types_and_risk_reasons(
+        self, change_plan_sample, context_report_sample
+    ):
+        raw_changeset = {
+            "tenant_id": "college_b",
+            "ordered_changeset": [
+                {
+                    "step": 1,
+                    "type": "table",  # synonym for schema
+                    "depends_on_steps": [],
+                    "detail": {"name": "parking_lots"},
+                    "risk_level": "medium",  # missing risk_reason
+                },
+                {
+                    "step": 2,
+                    "type": "foreign_key",  # synonym for relation
+                    "depends_on_steps": [1],
+                    "detail": {"from_table": "parking_spots"},
+                    "risk_level": "low",
+                },
+            ],
+            "conflicts_found": [],
+            "escalations": [],
+        }
+        with patch("agents.composer.agent.call_llm", return_value=raw_changeset):
+            from agents.composer.agent import run
+            result = run("college_b", change_plan_sample, context_report_sample)
+
+        errors = validate_output(result, "composer")
+        assert errors == [], "\n".join(errors)
+
+        steps = result["ordered_changeset"]
+        assert steps[0]["type"] == "schema"
+        assert "risk_reason" in steps[0] and steps[0]["risk_reason"]
+        assert steps[1]["type"] == "relation"

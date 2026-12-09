@@ -46,7 +46,9 @@ Public API (backward-compatible with existing tests):
 
 from __future__ import annotations
 
+import inspect
 import json
+import re
 from pathlib import Path
 from typing import Any, Callable, Literal
 
@@ -55,29 +57,14 @@ from langgraph.checkpoint.memory import MemorySaver
 
 from agents.orchestrator.state import PipelineState, initial_state
 from agents.shared.llm import call_llm
+from agents.shared.prompts import load_agent_prompt
 
 _REPO = Path(__file__).resolve().parent.parent.parent
 _PROMPT_PATH = _REPO / "docs" / "agent_prompts" / "orchestrator.md"
 
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Prompt loading
-# ─────────────────────────────────────────────────────────────────────────────
-
-def _load_agent_prompt() -> str:
-    text = _PROMPT_PATH.read_text(encoding="utf-8")
-    lines = text.splitlines()
-    inside, out = False, []
-    for line in lines:
-        if line.strip().startswith("```"):
-            inside = not inside
-            continue
-        if inside:
-            out.append(line)
-    return "\n".join(out).strip()
-
-
-_AGENT_PROMPT = _load_agent_prompt()
+# No example_fixture: classify's output is a two-field {request_type,
+# clarifying_question} object, simple enough not to need a worked example.
+_AGENT_PROMPT = load_agent_prompt(_PROMPT_PATH)
 
 _CLASSIFY_INSTRUCTION = """
 Classify the request as exactly one of:
@@ -93,14 +80,74 @@ Respond with ONLY this JSON (no prose):
 """
 
 
+_REQUEST_TYPE_SYNONYMS = {
+    "new_module": "new_module",
+    "module": "new_module",
+    "add_module": "new_module",
+    "create_module": "new_module",
+    "new_feature": "new_module",
+    "feature": "new_module",
+    "field_or_view_change": "field_or_view_change",
+    "field_change": "field_or_view_change",
+    "view_change": "field_or_view_change",
+    "field": "field_or_view_change",
+    "view": "field_or_view_change",
+    "widget": "field_or_view_change",
+    "unclear": "unclear",
+}
+
+
 def classify_request(raw_request: str, tenant_id: str) -> dict:
-    """LLM-based request classification."""
-    return call_llm(
+    """Fast deterministic classification for clear module requests, falling back to LLM."""
+    req_lower = raw_request.lower().strip()
+    words = set(re.findall(r"\w+", req_lower))
+
+    # Direct module/system indicator (e.g. "Add transport module", "hostel module", "canteen system")
+    if any(k in words for k in ("module", "modules", "system", "workflow", "portal", "tracker")):
+        return {"request_type": "new_module", "clarifying_question": None}
+
+    module_keywords = {
+        "transport", "hostel", "library", "feedback", "grade", "grades",
+        "exam", "attendance", "placement", "clinic", "sports", "canteen",
+        "mess", "visitor", "alumni", "grievance", "internship", "scholarship", "club", "clubs"
+    }
+    action_prefixes = {"add", "create", "implement", "build", "new", "make", "want", "need", "include", "provide"}
+    if (words & module_keywords):
+        # Exclude read-only queries like "show transport", "list hostels"
+        if not any(q in words for q in ("show", "list", "get", "view", "find", "search", "where", "what")):
+            return {"request_type": "new_module", "clarifying_question": None}
+
+    res = call_llm(
         agent_prompt=_AGENT_PROMPT + "\n\n" + _CLASSIFY_INSTRUCTION,
         user_message=json.dumps({"tenant_id": tenant_id, "raw_request": raw_request}),
         label="orchestrator-classify",
         temperature=0.0,
+        max_tokens=200,
     )
+    if not isinstance(res, dict):
+        return {"request_type": "new_module", "clarifying_question": None}
+
+    raw_type = str(res.get("request_type", "")).strip().lower().replace("-", "_").replace(" ", "_")
+    matched_type = _REQUEST_TYPE_SYNONYMS.get(raw_type)
+    if not matched_type:
+        matched_type = "new_module" if ("module" in raw_type or "feature" in raw_type) else ("field_or_view_change" if ("field" in raw_type or "view" in raw_type or "widget" in raw_type) else "unclear")
+
+    if matched_type == "unclear":
+        req_lower = raw_request.lower().strip()
+        module_keywords = (
+            "module", "system", "feature", "workflow", "management", "portal",
+            "tracker", "transport", "hostel", "library", "feedback", "grade",
+            "exam", "attendance", "placement", "clinic", "sports", "fee", "student", "course"
+        )
+        action_prefixes = ("add", "create", "implement", "build", "new", "make", "want", "need", "include")
+        words = set(re.findall(r"\w+", req_lower))
+        if any(kw in req_lower for kw in module_keywords) or (words and any(req_lower.startswith(p) for p in action_prefixes)):
+            matched_type = "new_module"
+
+    res["request_type"] = matched_type
+    if matched_type != "unclear":
+        res["clarifying_question"] = None
+    return res
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -145,9 +192,21 @@ def _make_node_classify(classify_fn: Callable) -> Callable:
 
 
 def _make_node_context(context_fn: Callable) -> Callable:
+    # Real context_fn accepts raw_request for scoping (see agents/context/
+    # scoping.py); test doubles are typically written as (tenant_id,
+    # request_type) only. Inspect once at graph-build time rather than on
+    # every node invocation so both call shapes keep working.
+    try:
+        accepts_raw_request = len(inspect.signature(context_fn).parameters) >= 3
+    except (TypeError, ValueError):
+        accepts_raw_request = False
+
     def node_context(state: PipelineState) -> dict:
         try:
-            report = context_fn(state["tenant_id"], state["request_type"])
+            if accepts_raw_request:
+                report = context_fn(state["tenant_id"], state["request_type"], state["raw_request"])
+            else:
+                report = context_fn(state["tenant_id"], state["request_type"])
             return {"context_report": report}
         except Exception as exc:
             return _escalate_state(f"Context Agent failed: {exc}")

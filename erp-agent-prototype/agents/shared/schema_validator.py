@@ -19,7 +19,14 @@ from typing import Any
 
 try:
     import jsonschema
-    from jsonschema import RefResolver, Draft7Validator
+    from jsonschema import Draft7Validator
+    try:
+        from referencing import Registry, Resource
+        from referencing.jsonschema import DRAFT7
+        _HAVE_REFERENCING = True
+    except ImportError:
+        from jsonschema import RefResolver
+        _HAVE_REFERENCING = False
 except ImportError as exc:
     raise ImportError(
         "jsonschema is required. Run: pip install jsonschema"
@@ -72,8 +79,16 @@ def validate_output(instance: dict, agent_name: str) -> list[str]:
         return [f"Schema for '{agent_name}' has no 'output' section."]
 
     target_schema = {**schema_doc["output"], "$id": agent_name}
-    resolver = RefResolver.from_schema(target_schema, store=store)
-    validator = Draft7Validator(target_schema, resolver=resolver)
+    if _HAVE_REFERENCING:
+        resources = [
+            (schema_id, Resource.from_contents(doc, default_specification=DRAFT7))
+            for schema_id, doc in store.items()
+        ]
+        registry = Registry().with_resources(resources)
+        validator = Draft7Validator(target_schema, registry=registry)
+    else:
+        resolver = RefResolver.from_schema(target_schema, store=store)
+        validator = Draft7Validator(target_schema, resolver=resolver)
 
     raw_errors = sorted(validator.iter_errors(instance), key=lambda e: e.path)
     return [

@@ -22,27 +22,27 @@ import json
 from pathlib import Path
 
 from agents.shared.llm import call_llm
+from agents.shared.prompts import load_agent_prompt
 from agents.shared.schema_validator import validate_output
 
 _REPO = Path(__file__).resolve().parent.parent.parent
 _PROMPT_PATH = _REPO / "docs" / "agent_prompts" / "composer.md"
 
+def _trim_example(data: dict) -> dict:
+    """One step per distinct type instead of the fixture's full 7-step
+    scenario — same shape coverage (schema, relation, permission,
+    logic_override, ui), fewer tokens paid on every call."""
+    seen: set[str] = set()
+    kept = []
+    for step in data.get("ordered_changeset", []):
+        t = step.get("type")
+        if t not in seen:
+            seen.add(t)
+            kept.append(step)
+    return {**data, "ordered_changeset": kept}
 
-def _load_agent_prompt() -> str:
-    text = _PROMPT_PATH.read_text(encoding="utf-8")
-    lines = text.splitlines()
-    inside = False
-    out = []
-    for line in lines:
-        if line.strip().startswith("```"):
-            inside = not inside
-            continue
-        if inside:
-            out.append(line)
-    return "\n".join(out).strip()
 
-
-_AGENT_PROMPT = _load_agent_prompt()
+_AGENT_PROMPT = load_agent_prompt(_PROMPT_PATH, "ordered_changeset.sample.json", _trim_example)
 
 
 def _slim_context_for_composer(context_report: dict) -> dict:
@@ -104,6 +104,10 @@ def run(
         agent_prompt=_AGENT_PROMPT + "\n\n" + _OUTPUT_INSTRUCTION,
         user_message=user_message,
         label="composer",
+        # See planner/agent.py for why this is capped well under the 4096
+        # default — ordered_changeset output is comparable in size to the
+        # change_plan it's derived from (fixtures/ordered_changeset.sample.json).
+        max_tokens=2048,
     )
 
     # "ordered_changeset" is the whole point of this agent's output. Models
@@ -127,8 +131,66 @@ def run(
     result.setdefault("conflicts_found", [])
     result.setdefault("escalations",     [])
 
+    _normalize_composer_output(result)
+
     errors = validate_output(result, "composer")
     if errors:
         raise ValueError(f"Composer output failed schema:\n" + "\n".join(errors))
 
     return result
+
+
+_STEP_TYPE_MAP = {
+    "schema": "schema",
+    "table": "schema",
+    "migration": "schema",
+    "entity": "schema",
+    "relation": "relation",
+    "foreign_key": "relation",
+    "relationship": "relation",
+    "permission": "permission",
+    "role": "permission",
+    "role_def": "permission",
+    "roles": "permission",
+    "logic_override": "logic_override",
+    "override": "logic_override",
+    "logic": "logic_override",
+    "function": "logic_override",
+    "ui": "ui",
+    "ui_component": "ui",
+    "component": "ui",
+    "view": "ui",
+}
+
+
+def _normalize_composer_output(result: dict) -> None:
+    steps = result.get("ordered_changeset", [])
+    if not isinstance(steps, list):
+        result["ordered_changeset"] = []
+        return
+
+    for idx, step in enumerate(steps, start=1):
+        if not isinstance(step, dict):
+            continue
+        step.setdefault("step", idx)
+        stype = str(step.get("type", "schema")).strip().lower()
+        step["type"] = _STEP_TYPE_MAP.get(stype, "schema")
+
+        if not isinstance(step.get("depends_on_steps"), list):
+            step["depends_on_steps"] = []
+        else:
+            step["depends_on_steps"] = [
+                int(s) for s in step["depends_on_steps"]
+                if str(s).isdigit() and int(s) >= 1
+            ]
+
+        if not isinstance(step.get("detail"), dict):
+            step["detail"] = {}
+
+        risk = str(step.get("risk_level", "low")).strip().lower()
+        if risk not in ("low", "medium", "high"):
+            risk = "low"
+        step["risk_level"] = risk
+
+        if risk in ("medium", "high") and not step.get("risk_reason"):
+            step["risk_reason"] = f"Step {step['step']} carries {risk} risk as a tenant-scoped modification."

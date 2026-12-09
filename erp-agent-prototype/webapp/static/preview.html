@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sandbox Inspector — ERP Mission Control</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%232583FF'/%3E%3Cstop offset='1' stop-color='%2300D5FF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='24' height='24' rx='6' fill='%230D2033' stroke='%2320374E'/%3E%3Ccircle cx='12' cy='7' r='2' fill='%2300D5FF'/%3E%3Ccircle cx='6' cy='17' r='2' fill='%2319D3A2'/%3E%3Ccircle cx='18' cy='17' r='2' fill='%238057FF'/%3E%3Cpath d='M12 9v3M12 12l-4.5 3.5M12 12l4.5 3.5' stroke='url(%23g)' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css?v=7" />
+  <style>
+    .preview-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-card);
+    }
+    .preview-section { margin-bottom: 24px; }
+    .preview-section h3 {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--active-cyan);
+      margin: 0 0 8px;
+      font-weight: 700;
+    }
+    .sandbox-note {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin: -2px 0 14px;
+      line-height: 1.4;
+    }
+    .table-card {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 12px 16px;
+      margin-bottom: 12px;
+      background: var(--bg-secondary);
+    }
+    .table-card h4 {
+      margin: 0 0 8px;
+      font-size: 13px;
+      font-family: var(--font-mono);
+      color: var(--text-primary);
+    }
+    .col-row {
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      display: flex;
+      gap: 12px;
+      padding: 3px 0;
+      border-bottom: 1px solid rgba(32, 55, 78, 0.4);
+    }
+    .col-row:last-child { border-bottom: none; }
+    .col-row .col-name {
+      color: var(--active-cyan);
+      min-width: 180px;
+    }
+    .artifact-card {
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      background: var(--bg-secondary);
+    }
+    .artifact-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .artifact-type {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(37, 131, 255, 0.15);
+      color: var(--primary-blue);
+      border: 1px solid rgba(37, 131, 255, 0.3);
+      font-family: var(--font-mono);
+    }
+    .empty-note {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      font-style: italic;
+      padding: 10px 0;
+    }
+    .warn-note {
+      font-size: 12.5px;
+      color: var(--warning-amber);
+      background: rgba(255, 181, 71, 0.1);
+      border: 1px solid rgba(255, 181, 71, 0.3);
+      padding: 10px 14px;
+      border-radius: var(--radius-sm);
+    }
+    .approve-row {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      margin-top: 24px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="mc-ambient"></div>
+
+  <div class="mc-wrapper">
+    <!-- Top Header -->
+    <header class="mc-header">
+      <div class="brand-section">
+        <div class="brand-logo-ring">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2 4 5v6c0 5 3.4 8.4 8 11 4.6-2.6 8-6 8-11V5l-8-3Z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <h1 id="pageTitle">Sandbox Inspector</h1>
+          <p id="pageSub">Verified sandbox database modifications and pending customization artifacts.</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <a class="link-btn" href="/">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+          </svg>
+          Return to Mission Control
+        </a>
+      </div>
+    </header>
+
+    <!-- Status Banner Section -->
+    <div id="statusBanner" style="margin-bottom:20px;"></div>
+
+    <!-- Live ERP UI Interface Preview -->
+    <section class="preview-card" id="erpUiPreviewCard" style="margin-bottom:24px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h3 style="font-size:14px;text-transform:uppercase;letter-spacing:0.05em;color:var(--active-cyan);font-weight:700;display:flex;align-items:center;gap:8px;margin:0;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+            <line x1="8" y1="21" x2="16" y2="21"/>
+            <line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+          Live ERP Interface Preview
+        </h3>
+        <span class="fact-badge ok">Interactive End-User Preview</span>
+      </div>
+      <div class="sandbox-note">Synthesized live from the tenant's new schema and components. Experience the exact module added to the College ERP below:</div>
+      <div id="erpMockupContainer"></div>
+    </section>
+
+    <!-- Main Artifacts & Sandbox Schema Preview -->
+    <section class="preview-card">
+      <div class="preview-section">
+        <h3>Verified in Sandbox Database</h3>
+        <div class="sandbox-note">Live introspection of the tenant's isolated sandbox Postgres schema — concrete proof that Compiler DDL migrations successfully applied.</div>
+        <div id="sandboxTables"></div>
+      </div>
+
+      <div class="preview-section">
+        <h3>Pending Approval Artifacts</h3>
+        <div class="sandbox-note">Roles, UI components, and logic overrides that will be activated in core ERP once human promotion is confirmed.</div>
+        <div id="proposedArtifacts"></div>
+      </div>
+
+      <div class="approve-row">
+        <button class="btn-primary-glow" id="approveBtn" style="display:none;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z"/></svg>
+          <span>Approve &amp; Deploy to Live ERP</span>
+        </button>
+        <button class="btn-danger-outline" id="rollbackBtn">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+          <span>Rollback Tenant's Last Promoted Change</span>
+        </button>
+      </div>
+
+      <div id="approveResult" style="margin-top:14px;"></div>
+      <div id="rollbackResult" style="margin-top:14px;"></div>
+    </section>
+  </div>
+
+  <script src="/static/preview.js?v=25"></script>
+</body>
+</html>

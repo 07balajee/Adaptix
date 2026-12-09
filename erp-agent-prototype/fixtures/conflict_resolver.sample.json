@@ -1,0 +1,25 @@
+{
+  "tenant_id": "college_b",
+  "resolved": true,
+  "resolution_notes": "Composer flagged that the proposed 'registrar' permission grant on volunteer_hours (tenant_wide, verify) overlapped an existing assigned_org_only grant for the same resource on the ngo_coordinator role in a way that could let a registrar bypass org scoping. Resolved by narrowing the new grant to assigned_org_only, matching the existing role's scope instead of widening access.",
+  "ordered_changeset": [
+    {
+      "step": 1,
+      "type": "schema",
+      "depends_on_steps": [],
+      "risk_level": "low",
+      "detail": { "entity_name": "volunteer_hours", "fields": [] }
+    },
+    {
+      "step": 2,
+      "type": "permission",
+      "depends_on_steps": [1],
+      "risk_level": "medium",
+      "risk_reason": "Narrowed from the Composer's original tenant_wide proposal to avoid overlapping an existing role's scope.",
+      "detail": {
+        "role_name": "registrar",
+        "permissions": [{ "resource": "volunteer_hours", "action": "verify", "scope": "assigned_org_only" }]
+      }
+    }
+  ]
+}

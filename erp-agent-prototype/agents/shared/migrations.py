@@ -11,6 +11,8 @@ promotion can never silently drift apart.
 from __future__ import annotations
 
 
+import re
+
 def tenant_schema(tenant_id: str) -> str:
     """Return the extension schema name for a tenant."""
     return f"{tenant_id}_ext"
@@ -34,7 +36,11 @@ def apply_migration_artifacts(conn, tenant_id: str, artifacts: list[dict]) -> No
         cur.execute(f'CREATE SCHEMA IF NOT EXISTS "{schema}"')
         for artifact in migration_artifacts:
             sql = artifact.get("code", "")
-            if sql.strip():
+            # Check if there is actual executable SQL after stripping comments,
+            # semicolons, and whitespace
+            cleaned_sql = re.sub(r'--.*?$', '', sql, flags=re.MULTILINE)
+            cleaned_sql = re.sub(r'/\*.*?\*/', '', cleaned_sql, flags=re.DOTALL)
+            if cleaned_sql.strip('; \t\n\r'):
                 try:
                     cur.execute(sql)
                 except Exception as e:

@@ -48,6 +48,14 @@ export function useExtensionData(table) {
       .finally(() => setLoading(false));
   }, [table, version]);
 
+  useEffect(() => {
+    function onExtUpdated() {
+      setVersion((v) => v + 1);
+    }
+    window.addEventListener("adaptix:ext_updated", onExtUpdated);
+    return () => window.removeEventListener("adaptix:ext_updated", onExtUpdated);
+  }, []);
+
   const refresh = useCallback(() => setVersion((v) => v + 1), []);
   return { rows, loading, error, refresh };
 }

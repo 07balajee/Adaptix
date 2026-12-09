@@ -1,27 +1,47 @@
 {
+  "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "planner",
   "input": {
     "type": "object",
     "required": ["tenant_id", "raw_request", "context_report"],
+    "additionalProperties": false,
     "properties": {
-      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
-      "raw_request": { "type": "string" },
+      "tenant_id":      { "$ref": "shared_defs#/definitions/TenantId" },
+      "raw_request":    { "type": "string", "minLength": 1 },
       "context_report": { "$ref": "context#/output" }
     }
   },
   "output": {
     "type": "object",
-    "required": ["tenant_id", "new_entities", "new_relations", "field_additions", "logic_changes", "role_changes", "ui_changes", "open_questions"],
+    "required": [
+      "tenant_id",
+      "new_entities",
+      "new_relations",
+      "field_additions",
+      "logic_changes",
+      "role_changes",
+      "ui_changes",
+      "open_questions"
+    ],
+    "additionalProperties": false,
     "properties": {
-      "tenant_id": { "$ref": "shared_defs#/definitions/TenantId" },
-      "new_entities": { "type": "array", "items": { "$ref": "shared_defs#/definitions/TableDef" } },
-      "new_relations": { "type": "array", "items": { "$ref": "shared_defs#/definitions/RelationDef" } },
+      "tenant_id":    { "$ref": "shared_defs#/definitions/TenantId" },
+      "new_entities": {
+        "type": "array",
+        "items": { "$ref": "shared_defs#/definitions/TableDef" }
+      },
+      "new_relations": {
+        "type": "array",
+        "items": { "$ref": "shared_defs#/definitions/RelationDef" }
+      },
       "field_additions": {
         "type": "array",
         "items": {
           "type": "object",
+          "required": ["table", "field"],
+          "additionalProperties": false,
           "properties": {
-            "table": { "type": "string" },
+            "table": { "type": "string", "minLength": 1 },
             "field": { "$ref": "shared_defs#/definitions/FieldDef" }
           }
         }
@@ -31,27 +51,40 @@
         "items": {
           "type": "object",
           "required": ["target", "touches_core", "change_description"],
+          "additionalProperties": false,
           "properties": {
-            "target": { "type": "string", "description": "name of the function/logic being changed" },
-            "touches_core": { "type": "boolean" },
+            "target":             { "type": "string", "minLength": 1,
+                                    "description": "name of the function/logic being changed" },
+            "touches_core":       { "type": "boolean" },
             "change_description": {
               "type": "string",
+              "minLength": 1,
               "description": "if touches_core, MUST describe a tenant-scoped override, never a core edit"
             }
           }
         }
       },
-      "role_changes": { "type": "array", "items": { "$ref": "shared_defs#/definitions/RoleDef" } },
+      "role_changes": {
+        "type": "array",
+        "items": { "$ref": "shared_defs#/definitions/RoleDef" }
+      },
       "ui_changes": {
         "type": "array",
         "items": {
           "type": "object",
           "required": ["view", "action", "component_description", "bindings"],
+          "additionalProperties": false,
           "properties": {
-            "view": { "type": "string" },
-            "action": { "type": "string", "enum": ["add_widget", "add_screen", "modify_widget"] },
-            "component_description": { "type": "string" },
-            "bindings": { "type": "array", "items": { "type": "string" } }
+            "view":   { "type": "string", "minLength": 1 },
+            "action": {
+              "type": "string",
+              "enum": ["add_widget", "add_screen", "modify_widget"]
+            },
+            "component_description": { "type": "string", "minLength": 1 },
+            "bindings": {
+              "type": "array",
+              "items": { "type": "string" }
+            }
           }
         }
       },

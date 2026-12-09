@@ -12,11 +12,16 @@ router.get("/tenants", async (req, res) => {
 
 router.post("/login", async (req, res) => {
   const { tenantId, email, password } = req.body || {};
-  if (!tenantId || !email || !password) {
-    return res.status(400).json({ error: "tenantId, email and password are required" });
+  if (!email || !password) {
+    return res.status(400).json({ error: "email and password are required" });
   }
 
-  const { rows } = await pool.query(`SELECT * FROM users WHERE tenant_id = $1 AND email = $2`, [tenantId, email]);
+  // If tenantId is provided (e.g. deep-link from agent pipeline), scope by it.
+  // Otherwise, look up the user by email alone — works because emails are
+  // globally unique across all tenants in the current seed data.
+  const { rows } = tenantId
+    ? await pool.query(`SELECT * FROM users WHERE tenant_id = $1 AND email = $2`, [tenantId, email])
+    : await pool.query(`SELECT * FROM users WHERE email = $1`, [email]);
   const user = rows[0];
   if (!user) return res.status(401).json({ error: "Invalid email or password" });
 

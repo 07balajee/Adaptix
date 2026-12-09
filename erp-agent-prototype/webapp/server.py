@@ -40,6 +40,11 @@ def index() -> FileResponse:
     return FileResponse(_STATIC_DIR / "index.html")
 
 
+@app.get("/preview/{tenant_id}")
+def preview_page(tenant_id: str) -> FileResponse:
+    return FileResponse(_STATIC_DIR / "preview.html")
+
+
 class RunRequest(BaseModel):
     tenant_id: str
     raw_request: str
@@ -61,9 +66,33 @@ def _db_reachable(env_var: str) -> bool:
 
 @app.get("/api/health")
 def health() -> dict:
+    # Mirror agents/shared/llm.py's own provider priority (anthropic >
+    # openai > groq) — this used to only check openai/groq, so it silently
+    # showed "Groq key" even while Anthropic was the provider actually in use.
+    anthropic_key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+    openai_key = os.getenv("OPENAI_API_KEY", "").strip()
+    groq_key = os.getenv("GROQ_API_KEY", "").strip()
+    groq_backup_key = os.getenv("GROQ_BACKUP_API_KEY", "").strip()
+
+    if anthropic_key:
+        provider = "anthropic"
+        key_set = True
+        model = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5")
+    elif openai_key:
+        provider = "openai"
+        key_set = True
+        model = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+    else:
+        provider = "groq"
+        key_set = bool(groq_key or groq_backup_key)
+        model = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+
     return {
-        "groq_key_set": bool(os.getenv("GROQ_API_KEY", "").strip()),
-        "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+        "provider": provider,
+        "key_set": key_set,
+        "groq_key_set": key_set,  # compatibility fallback
+        "backup_key_set": bool(groq_backup_key),
+        "model": model,
         "database_connected": _db_reachable("DATABASE_URL"),
         "sandbox_connected": _db_reachable("SANDBOX_DATABASE_URL"),
     }
@@ -86,6 +115,62 @@ def tenants() -> dict:
     return {"tenants": [{"id": dev_tenant, "name": dev_tenant}]}
 
 
+def _read_sandbox_schema(tenant_id: str) -> dict:
+    """
+    Live introspection of the tenant's actual sandbox Postgres schema — real
+    proof the Compiler's migrations ran successfully, not a replay of the
+    SQL we intended to run. Returns an error string instead of raising if
+    the sandbox DB is unreachable or the schema doesn't exist (e.g. every
+    generated_artifacts step was non-migration, or apply failed).
+    """
+    from agents.shared.db import get_sandbox_conn, list_tables, list_columns
+    from agents.shared.migrations import tenant_schema
+
+    schema = tenant_schema(tenant_id)
+    try:
+        with get_sandbox_conn() as conn:
+            tables = list_tables(conn, schema=schema)
+            return {
+                "schema": schema,
+                "tables": [{"name": t, "columns": list_columns(conn, schema, t)} for t in tables],
+                "error": None,
+            }
+    except Exception as exc:
+        return {"schema": schema, "tables": [], "error": str(exc)}
+
+
+@app.get("/api/preview/{tenant_id}")
+def preview_data(tenant_id: str) -> dict:
+    """
+    Backs the /preview/{tenant_id} page. Combines two genuinely different
+    kinds of evidence, kept clearly separate so the preview never overclaims:
+      - sandbox_schema: what's REALLY in the sandbox Postgres schema right
+        now — proof the Compiler's migration SQL actually ran.
+      - proposed artifacts (roles, UI components, logic overrides): NOT
+        applied anywhere yet (the sandbox only runs "migration" artifacts,
+        see agents/shared/migrations.py) — these only become real on Approve.
+    """
+    run = _LAST_RUN_BY_TENANT.get(tenant_id)
+    if not run:
+        raise HTTPException(
+            status_code=404,
+            detail=f"No recent pipeline run found for tenant '{tenant_id}'. Run a request first.",
+        )
+
+    compiled = run.get("compiled") or {}
+    return {
+        "tenant_id": tenant_id,
+        "raw_request": run.get("raw_request", ""),
+        "change_plan": run.get("change_plan") or {},
+        "sandbox_schema": _read_sandbox_schema(tenant_id),
+        "generated_artifacts": compiled.get("generated_artifacts", []),
+        "ordered_changeset": (run.get("ordered_changeset") or {}).get("ordered_changeset", []),
+        "validation_report": run.get("validation_report") or {},
+        "plain_summary": run.get("plain_summary", ""),
+        "status": run.get("status", ""),
+    }
+
+
 _NODE_LABELS = {
     "node_classify": "Orchestrator — classify",
     "run_context": "Context Agent",
@@ -103,10 +188,17 @@ def _sse(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
+# In-memory only — the preview page reads whatever the most recent run left
+# behind for a tenant. Good enough for this single-user dev tool; a real
+# multi-user deployment would key this by run id, not just tenant_id.
+_LAST_RUN_BY_TENANT: dict[str, dict] = {}
+
+
 def _stream(tenant_id: str, raw_request: str):
     from agents.orchestrator.agent import stream_pipeline
 
     events: "queue.Queue" = queue.Queue()
+    merged_state: dict[str, Any] = {"tenant_id": tenant_id, "raw_request": raw_request}
 
     def worker() -> None:
         try:
@@ -126,12 +218,19 @@ def _stream(tenant_id: str, raw_request: str):
     while True:
         kind, payload = events.get()
         if kind == "done":
+            _LAST_RUN_BY_TENANT[tenant_id] = merged_state
             yield _sse("done", {})
             break
         if kind == "error":
             yield _sse("error", {"message": payload})
             break
         node, state = payload["node"], payload["state"]
+        merged_state.update(state)
+        merged_state["raw_request"] = raw_request
+        merged_state["tenant_id"] = tenant_id
+        if isinstance(state, dict):
+            state["raw_request"] = raw_request
+            state["tenant_id"] = tenant_id
         yield _sse(
             "node",
             {"node": node, "label": _NODE_LABELS.get(node, node), "state": state},
@@ -215,6 +314,13 @@ def resolve_conflict(req: ResolveConflictRequest) -> dict:
     back with conflicts_found/escalations and asks the Conflict Resolver
     Agent to fix it, instead of the human resolving it by hand. Standalone
     from the main pipeline — called explicitly from the UI's escalation view.
+
+    On a successful resolution this continues exactly where Composer would
+    have handed off in a normal run — Compiler, then Validator — and returns
+    the same shape node_format_result would, so the frontend can render it
+    as a completed pipeline rather than needing a second code path. A run
+    that resolves this way is cached the same as a streamed run, so the
+    preview page (/preview/{tenant_id}) works for it too.
     """
     from agents.conflict_resolver.agent import run as resolve_run
 
@@ -229,4 +335,68 @@ def resolve_conflict(req: ResolveConflictRequest) -> dict:
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Conflict resolution failed: {exc}") from exc
 
-    return result
+    if not result.get("resolved"):
+        return {
+            **result,
+            "status": "escalated",
+            "plain_summary": (
+                f"Automatic resolution didn't succeed: {result.get('resolution_notes', '')}"
+            ),
+        }
+
+    ordered_changeset = result["ordered_changeset"]
+    changeset_wrapped = {
+        "tenant_id": req.tenant_id,
+        "ordered_changeset": ordered_changeset,
+        "conflicts_found": [],
+        "escalations": [],
+    }
+
+    from agents.compiler.agent import run as compiler_run, load_component_registry
+    from agents.validator.agent import run as validator_run
+
+    try:
+        compiled = compiler_run(req.tenant_id, ordered_changeset, load_component_registry())
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Compiler failed after resolution: {exc}") from exc
+
+    if compiled.get("errors"):
+        reasons = "; ".join(e.get("reason", "") for e in compiled["errors"])
+        return {
+            "resolution_notes": result.get("resolution_notes", ""),
+            "ordered_changeset": changeset_wrapped,
+            "compiled": compiled,
+            "status": "fail",
+            "plain_summary": f"Conflict resolved, but the Compiler could not generate artifacts: {reasons}",
+        }
+
+    try:
+        validation_report = validator_run(req.tenant_id, compiled["generated_artifacts"])
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Validator failed after resolution: {exc}") from exc
+
+    if validation_report.get("overall_result") == "pass":
+        preview = validation_report.get("preview_url_or_ref", "")
+        status = "pass"
+        plain_summary = (
+            f"Conflict resolved automatically, and your change is ready! A preview "
+            f"is available at: {preview}. Please review and click Approve to apply the change."
+        )
+    else:
+        issues = "; ".join(validation_report.get("blocking_issues", []))
+        status = "fail"
+        plain_summary = f"Conflict resolved, but validation failed: {issues}. No changes have been made."
+
+    prev_run = _LAST_RUN_BY_TENANT.get(req.tenant_id, {})
+    final_state = {
+        "tenant_id": req.tenant_id,
+        "raw_request": prev_run.get("raw_request", ""),
+        "change_plan": prev_run.get("change_plan") or req.change_plan,
+        "ordered_changeset": changeset_wrapped,
+        "compiled": compiled,
+        "validation_report": validation_report,
+        "status": status,
+        "plain_summary": plain_summary,
+    }
+    _LAST_RUN_BY_TENANT[req.tenant_id] = final_state
+    return {"resolution_notes": result.get("resolution_notes", ""), **final_state}

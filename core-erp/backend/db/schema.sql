@@ -234,7 +234,7 @@ CREATE TABLE IF NOT EXISTS tenant_extension_schema_versions (
     version      INT  NOT NULL DEFAULT 1,
     schema_spec  JSONB NOT NULL,
     status       TEXT NOT NULL DEFAULT 'draft_preview'
-                 CHECK (status IN ('draft_preview','live','superseded')),
+                 CHECK (status IN ('draft_preview','live','superseded','rolled_back')),
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (tenant_id, version)
 );
@@ -245,7 +245,7 @@ CREATE TABLE IF NOT EXISTS tenant_ui_spec_versions (
     version     INT  NOT NULL DEFAULT 1,
     ui_spec     JSONB NOT NULL,
     status      TEXT NOT NULL DEFAULT 'draft_preview'
-                CHECK (status IN ('draft_preview','live','superseded')),
+                CHECK (status IN ('draft_preview','live','superseded','rolled_back')),
     created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (tenant_id, version)
 );
@@ -262,7 +262,7 @@ CREATE TABLE IF NOT EXISTS changeset_history (
     id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id         TEXT NOT NULL REFERENCES tenants(id),
     ordered_changeset JSONB NOT NULL,
-    overall_result    TEXT CHECK (overall_result IN ('pass','fail','pending')),
+    overall_result    TEXT CHECK (overall_result IN ('pass','fail','pending','rolled_back')),
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

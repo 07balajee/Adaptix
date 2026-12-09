@@ -1,77 +1,105 @@
 {
+  "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "shared_defs",
   "definitions": {
 
     "TenantId": {
       "type": "string",
+      "minLength": 1,
       "description": "Unique identifier for a college/tenant, e.g. 'college_b'"
     },
 
     "FieldDef": {
       "type": "object",
       "required": ["name", "type"],
+      "additionalProperties": false,
       "properties": {
-        "name": { "type": "string" },
+        "name": { "type": "string", "minLength": 1 },
         "type": {
           "type": "string",
           "enum": ["string", "text", "int", "float", "boolean", "date",
-                    "timestamp", "enum", "uuid_ref"]
+                    "timestamp", "enum", "uuid_ref", "json"]
         },
         "enum_values": {
           "type": "array",
           "items": { "type": "string" },
+          "minItems": 1,
           "description": "required if type == 'enum'"
         },
-        "nullable": { "type": "boolean", "default": true }
+        "nullable": { "type": "boolean", "default": true },
+        "default": { "description": "optional default value for the field" }
+      },
+      "if": {
+        "properties": { "type": { "const": "enum" } },
+        "required": ["type"]
+      },
+      "then": {
+        "required": ["enum_values"]
       }
     },
 
     "TableDef": {
       "type": "object",
       "required": ["name", "fields"],
+      "additionalProperties": false,
       "properties": {
-        "name": { "type": "string" },
-        "fields": { "type": "array", "items": { "$ref": "#/definitions/FieldDef" } },
+        "name": { "type": "string", "minLength": 1 },
+        "fields": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/FieldDef" }
+        },
         "scope": {
           "type": "string",
           "enum": ["core", "tenant_extension"],
           "description": "core = shared by all tenants, never editable by agents"
-        }
+        },
+        "description": { "type": "string" }
       }
     },
 
     "RelationDef": {
       "type": "object",
       "required": ["from_table", "from_field", "to_table", "to_field", "type"],
+      "additionalProperties": false,
       "properties": {
-        "from_table": { "type": "string" },
-        "from_field": { "type": "string" },
-        "to_table": { "type": "string" },
-        "to_field": { "type": "string" },
-        "type": { "type": "string", "enum": ["one_to_many", "many_to_one", "many_to_many"] }
+        "from_table": { "type": "string", "minLength": 1 },
+        "from_field": { "type": "string", "minLength": 1 },
+        "to_table":   { "type": "string", "minLength": 1 },
+        "to_field":   { "type": "string", "minLength": 1 },
+        "type": {
+          "type": "string",
+          "enum": ["one_to_one", "one_to_many", "many_to_one", "many_to_many"]
+        }
+      }
+    },
+
+    "PermissionDef": {
+      "type": "object",
+      "required": ["resource", "action", "scope"],
+      "additionalProperties": false,
+      "properties": {
+        "resource": { "type": "string", "description": "table or view name" },
+        "action": {
+          "type": "string",
+          "enum": ["read", "write", "verify", "delete"]
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["own_records_only", "assigned_org_only", "tenant_wide"],
+          "description": "narrowest scope that satisfies the request wins by default"
+        }
       }
     },
 
     "RoleDef": {
       "type": "object",
       "required": ["name", "permissions"],
+      "additionalProperties": false,
       "properties": {
-        "name": { "type": "string" },
+        "name": { "type": "string", "minLength": 1 },
         "permissions": {
           "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["resource", "action", "scope"],
-            "properties": {
-              "resource": { "type": "string", "description": "table or view name" },
-              "action": { "type": "string", "enum": ["read", "write", "verify", "delete"] },
-              "scope": {
-                "type": "string",
-                "enum": ["own_records_only", "assigned_org_only", "tenant_wide"],
-                "description": "narrowest scope that satisfies the request wins by default"
-              }
-            }
-          }
+          "items": { "$ref": "#/definitions/PermissionDef" }
         },
         "is_new": { "type": "boolean" }
       }
@@ -79,31 +107,92 @@
 
     "UIComponentInstance": {
       "type": "object",
-      "required": ["component_type", "view", "bindings"],
+      "required": ["component_type", "view"],
+      "additionalProperties": false,
       "properties": {
         "component_type": {
           "type": "string",
+          "minLength": 1,
           "description": "must exist in the platform's component_registry"
         },
-        "view": { "type": "string", "description": "which screen this component belongs to" },
+        "view": {
+          "type": "string",
+          "minLength": 1,
+          "description": "which screen this component belongs to"
+        },
         "bindings": {
           "type": "array",
           "items": { "type": "string" },
+          "default": [],
           "description": "table.field references this component reads/writes"
         },
-        "props": { "type": "object", "description": "component-specific config, e.g. title, columns" }
+        "props": {
+          "type": "object",
+          "description": "component-specific config, e.g. title, columns"
+        }
       }
     },
 
-    "RiskLevel": { "type": "string", "enum": ["low", "medium", "high"] },
+    "RiskLevel": {
+      "type": "string",
+      "enum": ["low", "medium", "high"]
+    },
 
     "Escalation": {
       "type": "object",
-      "required": ["reason", "blocking"],
+      "required": ["reason"],
+      "additionalProperties": false,
       "properties": {
-        "reason": { "type": "string" },
-        "blocking": { "type": "boolean", "const": true },
-        "needs_human_input_on": { "type": "array", "items": { "type": "string" } }
+        "reason": { "type": "string", "minLength": 1 },
+        "blocking": { "type": "boolean", "default": true },
+        "needs_human_input_on": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+
+    "ChangesetStep": {
+      "type": "object",
+      "required": ["step", "type", "depends_on_steps", "detail", "risk_level"],
+      "properties": {
+        "step": { "type": "integer", "minimum": 1 },
+        "type": {
+          "type": "string",
+          "enum": ["schema", "relation", "permission", "logic_override", "ui"]
+        },
+        "depends_on_steps": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 1 }
+        },
+        "detail": {
+          "type": "object",
+          "description": "carried-over spec for this step, e.g. a TableDef, RoleDef, or UIComponentInstance"
+        },
+        "risk_level": { "$ref": "#/definitions/RiskLevel" },
+        "risk_reason": {
+          "type": "string",
+          "description": "required if risk_level is medium or high"
+        }
+      }
+    },
+
+    "GeneratedArtifact": {
+      "type": "object",
+      "required": ["step", "artifact_type", "code", "target_scope"],
+      "additionalProperties": false,
+      "properties": {
+        "step": { "type": "integer", "minimum": 1 },
+        "artifact_type": {
+          "type": "string",
+          "enum": ["migration", "override_function", "role_def", "ui_component"]
+        },
+        "code": { "type": "string" },
+        "target_scope": {
+          "type": "string",
+          "const": "tenant_extension",
+          "description": "must NEVER be 'core'"
+        }
       }
     }
   }

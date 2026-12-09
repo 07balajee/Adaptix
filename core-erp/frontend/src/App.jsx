@@ -9,7 +9,7 @@ import Attendance from "./pages/Attendance.jsx";
 import Examinations from "./pages/Examinations.jsx";
 import Fees from "./pages/Fees.jsx";
 import Library from "./pages/Library.jsx";
-import CustomModules from "./pages/CustomModules.jsx";
+import CustomModuleView from "./pages/CustomModuleView.jsx";
 
 function RequireAuth({ children }) {
   const { user } = useAuth();
@@ -36,7 +36,7 @@ export default function App() {
         <Route path="exams" element={<Examinations />} />
         <Route path="fees" element={<Fees />} />
         <Route path="library" element={<Library />} />
-        <Route path="custom" element={<CustomModules />} />
+        <Route path="custom/:viewName" element={<CustomModuleView />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

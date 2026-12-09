@@ -29,6 +29,12 @@ YOUR JOB:
 2. Conflict-check against:
    - This tenant's existing extension schema (name collisions, type
      mismatches)
+   - The CORE schema's table names too, not just this tenant's extensions —
+     a new tenant_extension table must never reuse a core table's name
+     (e.g. a new "exam_results" table when a field_addition to the
+     existing core exam_results was what the request actually needed).
+     The Validator also checks this deterministically, but catch it here
+     first so it doesn't reach that stage at all.
    - This tenant's existing roles (don't create a duplicate/overlapping
      role)
    - Any core logic the plan touches — confirm the Planner correctly
