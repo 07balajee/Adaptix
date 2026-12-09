@@ -60,6 +60,26 @@ _VALIDATION_FAIL = {
 }
 
 
+def test_pipeline_stream_emits_sse_plan_node_and_done_events():
+    streamed = iter([
+        {"node": "node_classify", "state": {"request_type": "new_module"}},
+    ])
+    with patch("agents.orchestrator.agent.stream_pipeline", return_value=streamed):
+        with client.stream(
+            "POST",
+            "/api/pipeline/stream",
+            json={"tenant_id": "college_b", "raw_request": "Add a volunteering module"},
+        ) as res:
+            body = b"".join(res.iter_bytes()).decode("utf-8")
+
+    assert res.status_code == 200
+    assert res.headers["content-type"].startswith("text/event-stream")
+    assert "event: plan\n" in body
+    assert 'event: node\n' in body
+    assert '"request_type": "new_module"' in body
+    assert "event: done\n" in body
+
+
 class TestResolveConflictEndpoint:
 
     def test_unresolved_returns_escalated_without_calling_compiler(self):

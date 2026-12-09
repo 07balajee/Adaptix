@@ -1739,12 +1739,13 @@ async function runPipeline() {
 
       buffer += decoder.decode(value, { stream: true });
 
-      let sep;
-      while ((sep = buffer.indexOf("\n\n")) !== -1) {
-        const rawEvent = buffer.slice(0, sep);
-        buffer = buffer.slice(sep + 2);
-        handleSseEvent(rawEvent);
-      }
+        let sep;
+        while ((sep = buffer.search(/\r?\n\r?\n/)) !== -1) {
+          const rawEvent = buffer.slice(0, sep);
+          const separatorLength = buffer.slice(sep).startsWith("\r\n") ? 4 : 2;
+          buffer = buffer.slice(sep + separatorLength);
+          if (rawEvent.trim()) handleSseEvent(rawEvent);
+        }
     }
   } catch (err) {
     if (err.name === "AbortError") {
@@ -1752,8 +1753,16 @@ async function runPipeline() {
       els.missionStatusPill.className = "mission-status-pill escalated";
       els.missionStatusPill.textContent = "ABORTED";
     } else {
-      addEventEntry("Network", `Stream connection error: ${err.message}`, "error");
-      formatStructuredDiagnostic(err.message, selectedNode);
+      const message = err instanceof TypeError
+        ? `Cannot reach the pipeline server at ${window.location.origin}. Start the FastAPI server (uvicorn webapp.server:app --host 127.0.0.1 --port 8000) and retry.`
+        : `Stream connection error: ${err.message}`;
+      addEventEntry("Network", message, "error");
+      els.missionStatusPill.className = "mission-status-pill escalated";
+      els.missionStatusPill.textContent = "OFFLINE";
+      els.rsStatus.textContent = "OFFLINE";
+      stopTimer();
+      formatStructuredDiagnostic(message, selectedNode);
+      showTerminalOutcome();
     }
   } finally {
     els.runBtn.disabled = false;

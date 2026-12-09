@@ -242,7 +242,11 @@ def run_pipeline_stream(req: RunRequest) -> StreamingResponse:
     return StreamingResponse(
         _stream(req.tenant_id, req.raw_request),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
     )
 
 
